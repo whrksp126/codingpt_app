@@ -9,7 +9,7 @@ export interface Channel {
   deviceId: number | null; cwd: string | null; agent: string; agentMode: AgentMode; useWorktree: boolean;
   muted: boolean; createdVia: 'app' | 'api'; threadId: string | null; agentState: string | null;
   unreadCount: number; lastMessageAt: string | null; lastPreview: string | null; lastLevel: ChannelLevel | null; createdAt: string;
-  soul?: string | null; memory?: string | null; template?: string | null; webhookSecret?: string | null; firstRun?: boolean;
+  soul?: string | null; memory?: string | null; template?: string | null; webhookSecret?: string | null; firstRun?: boolean; avatar?: string | null;
 }
 export interface ChannelRequest {
   id: string; kind: 'permission' | 'question' | 'plan'; tool: string | null; summary: string; detail: string;
@@ -68,7 +68,7 @@ export interface BotAutomation {
 export interface BotTemplate { id: string; name: string; line: string; events: string[]; schedules: string[]; mcp: string[] }
 export interface McpCatalogEntry { id: string; name: string; url: string; what: string; transport?: 'http' | 'sse' }
 export interface McpServer { name: string; url: string | null; command: string | null; transport: string; status: 'connected' | 'needs_auth' | 'failed' | 'pending' | 'unknown' }
-export type BotInput = ChannelInput & { template?: string; tz?: string; soul?: string | null; memory?: string | null; webhookSecret?: string | boolean | null };
+export type BotInput = ChannelInput & { avatar?: string | null; template?: string; tz?: string; soul?: string | null; memory?: string | null; webhookSecret?: string | boolean | null };
 
 export const createBot = (input: BotInput) => call<{ channel: Channel }>('POST', '', input);
 export const updateBot = (id: number, input: BotInput) => call<{ channel: Channel }>('PATCH', `/${id}`, input);

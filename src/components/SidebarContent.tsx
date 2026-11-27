@@ -39,7 +39,9 @@ import { openOrchSheet } from '../workspace/orch/orchUi';
 import { runsForCwd, noteFor, visibleWorkers, attentionCount, sessionTree, worktreeGroups, inWorktree, shortAgo, type SessionRow, type WorkerRow } from '../workspace/orch/orchModel';
 import AgentGlyph from '../workspace/orch/AgentGlyph';
 import { openIssues, closeIssues, useIssuesOpen } from '../workspace/issues/issuesUi';
-import { openChannels, closeChannels, useChannels, totalUnread } from '../workspace/channels/channelStore';
+import { openChannels, closeChannels, useChannels, totalUnread, selectChannel, needsYouCount } from '../workspace/channels/channelStore';
+import { BotAvatar } from '../workspace/channels/BotPanes';
+import { badgeOf, activityLine } from '../workspace/channels/ChannelsHost';
 import { ORCH_TEXT, wsStatusKey } from '../text/orch';
 import { hostSupportsOrch, type OrchRun } from '../services/orchService';
 import * as T from '../workspace/tiling';
@@ -442,8 +444,30 @@ export default function SidebarContent({ overlay = false }: { overlay?: boolean 
 
         {/* ── 봇(구 알림 채널, 2026-11-27) — PC 와 무관한 계정 단위 장소(외부 알림 + 담당 에이전트). */}
         <View style={{ height: 1, backgroundColor: C.border, marginHorizontal: 10, marginTop: 6, marginBottom: 4 }} />
-        <PlaceRow icon={Robot} label={i18n.t('봇')} onPress={onChannels} active={channelsOpen}
-          trailing={channelsUnread ? <CountBadge n={channelsUnread} /> : null} />
+        {/* 봇 섹션(Orca SidebarBots) — 머리 [봇 · +], 봇마다 얼굴(상태 배지)·이름·활동 줄. 봇이 없으면 만들기 행 하나. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingRight: 4, paddingTop: 6, paddingBottom: 2 }}>
+          <Text style={{ flex: 1, color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>{i18n.t('봇')}</Text>
+          {channelsUnread ? <CountBadge n={channelsUnread} /> : null}
+          <PressableRow onPress={onChannels} minHeight={28} radius={v2.radius.sm} style={{ paddingHorizontal: 8, justifyContent: 'center' }}>
+            <Text style={{ color: C.text3, fontSize: v2.font.size.caption }}>{i18n.t('전체')}</Text>
+          </PressableRow>
+        </View>
+        {channelsState.channels.length ? channelsState.channels.slice(0, 8).map((b) => {
+          const needs = needsYouCount(b.id);
+          const act = channelsState.activity[b.id];
+          const on = channelsOpen && channelsState.selected === b.id;
+          return (
+            <PressableRow key={b.id} selected={on} onPress={() => { onChannels(); selectChannel(b.id); }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 8, paddingVertical: 5, marginBottom: 1 }}>
+              <BotAvatar avatar={b.avatar} size={28} badge={badgeOf(b, act, needs)} ring={C.surface} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ color: C.text, fontSize: v2.font.size.small, fontWeight: '500' }}>{b.name}</Text>
+                <Text numberOfLines={1} style={{ color: needs ? C.text2 : C.text3, fontSize: v2.font.size.caption }}>{activityLine(b, act, needs)}</Text>
+              </View>
+              {needs ? <CountBadge n={needs} /> : null}
+            </PressableRow>
+          );
+        }) : <PlaceRow icon={Robot} label={i18n.t('봇 만들기')} onPress={onChannels} active={channelsOpen} />}
 
         {/* ── ①-1 고른 PC 의 진행 현황 — PC 안의 **장소**(2026-09-29 시안 확정: 에이전트는 그 PC 에서 돈다).
             예전엔 "내 PC" 위에서 모든 PC 를 합쳐 셌고 누르면 덮는 창이 떴다. 들어가 있으면 선택 배경. */}

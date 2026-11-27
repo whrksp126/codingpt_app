@@ -1,23 +1,19 @@
-// ChannelsHost — "봇" 장소(2026-11-27 알림 채널 → 봇 통합, Orca Bots 이식).
-//  방 = 탭 3개: 대화(카톡처럼 봇과 주고받기) · 할 일(Needs you 결정) · 자동화(알림 착수·스케줄). 할 일·자동화는 BotPanes.tsx.
-// (이전 설명) "알림 채널" 장소. 셸(RootNavigator ShellLayout)에 1회 마운트, channelStore.openChannels() 로 연다.
-//
-// 다른 서비스(서버·배치·CI)가 웹훅으로 보낸 알림이 채널(대화방)에 쌓인다. 개발자는 그 방에서 바로
-//  PC 의 에이전트에게 "고쳐 줘" 라고 시킨다 — 에이전트는 채널에 묶인 PC·폴더에서 일하고 답·승인 요청이 같은 방에 올라온다.
-//  · 목록: 채널마다 마지막 알림·미읽음. 위에 만들기.
-//  · 방: 알림 카드(심각도·본문·필드·링크·반복 횟수) / 내 지시 / AI 답 / 승인 요청 카드(허용·거절). 아래 입력칸 = AI 에게.
-//  · 설정 시트: 이름·일할 PC·폴더·모드·worktree·무음. 연동 시트: 웹훅 URL·에이전트용 안내문 복사·테스트 알림.
-// 색 규율: 심각도 색은 상태 신호라 쓴다(빨강=오류·주황=경고·초록=해결). 그 밖의 강조는 무채색 명암으로만.
+// ChannelsHost — "봇" 장소(2026-11-27 Orca Bots 구조 1:1, Orca mobile/src/bots·home 참조). 셸에 1회 마운트, channelStore.openChannels() 로 연다.
+//  · 목록: Orca MobileHomeBotRows — 얼굴(상태 배지)·이름·활동 줄·시각·결정 필요 수. 머리 [템플릿][+].
+//  · 방: 머리(뒤로·얼굴·이름/상태·[할 일 n]·[⋯]) + 홈 채팅(사람=말풍선, 봇=본문, 알림·예약·착수=아이콘 활동 줄) + 컴포저.
+//  · 패널 시트: [홈 n][자동화][연결] — 홈 = 봇 머리 + 결정 필요 카드 + 진행/대기/계획/끝난 일 + 할 일 상세(BotPanes).
+//  · 새 봇 시트: 얼굴 버튼 + 제목형 이름 + 목적 + 실행 위치 드롭다운 3줄 + [템플릿][만들기]. 템플릿은 갤러리 시트.
+// 색 규율: 상태 신호(결정 필요=주황, 오류=빨강, 해결=초록)만 색. 나머지는 무채색 명암.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, TextInput, KeyboardAvoidingView, Platform, Clipboard, Linking, RefreshControl, Keyboard, AppState } from 'react-native';
+import { View, Text, ScrollView, TextInput, KeyboardAvoidingView, Platform, Linking, RefreshControl, Keyboard, AppState } from 'react-native';
 import ReAnimated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  SidebarSimple, Plus, CaretLeft, DotsThree, ArrowUp, X, Copy, ArrowSquareOut, Sparkle, Stop, ChatCircleText,
-  Laptop, Folder, BellSlash, Check, Link as LinkIcon,
-} from 'phosphor-react-native';
+  PanelLeft, Plus, ChevronLeft, Ellipsis, ArrowUp, X, ExternalLink, Reply, Check, Monitor, MessageSquare, Square,
+  BellRing, CalendarClock, Zap, CircleCheck, ChevronRight, ChevronDown, LayoutTemplate, ListTodo, House, Plug, Pencil,
+} from 'lucide-react-native';
 import { v2 } from '../../theme/v2Tokens';
-import { PressableRow, IconButton, Button, Sheet, Seg, PressableScale, Toggle } from '../../components/ui';
+import { PressableRow, IconButton, Button, Sheet, PressableScale, Toggle } from '../../components/ui';
 import { showAppAlert } from '../../components/AppAlert';
 import { useDrawer } from '../../contexts/DrawerContext';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -26,24 +22,16 @@ import { haptic } from '../../animations/haptics';
 import * as i18n from '../../i18n/index.ts';
 import ChatMarkdown from '../chat/ChatMarkdown';
 import * as api from '../../services/channelService';
-import type { Channel, ChannelMessage, ChannelLevel, AgentMode } from '../../services/channelService';
+import type { Channel, ChannelMessage, ChannelLevel, AgentMode, BotTemplate } from '../../services/channelService';
 import {
   useChannels, closeChannels, selectChannel, setChannelsBackHandler, refreshChannels, loadMessages, loadOlder,
   putChannel, putMessage, dropChannel, needsYouCount,
 } from './channelStore';
-import { ItemsPane, AutomationsPane, SignedWebhooksBlock, McpBlock, SoulMemoryBlock, TemplatePicker, NeedsYouStrip, BotAvatar } from './BotPanes';
+import { BotAvatar, BotHome, AutomationsPane, ConnectPane, SoulMemoryBlock, SelectRow, Spinner, MODE_OPTS, errText, clockText, runsOnText, type Badge } from './BotPanes';
+import { MASCOTS } from './mascots';
 
 const t = i18n.t;
-const LEVEL_TEXT: Record<string, string> = { info: '정보', success: '해결', warning: '경고', error: '오류', critical: '긴급' };
-const MODE_OPTS: { v: AgentMode; label: string }[] = [
-  { v: 'default', label: '매번 승인' }, { v: 'acceptEdits', label: '수정은 자동' }, { v: 'plan', label: '계획만' },
-];
-const ERR_TEXT: Record<string, string> = {
-  DAEMON_OFFLINE: 'PC 가 꺼져 있거나 CodingPT 가 연결되어 있지 않아요', NO_WORKSPACE: 'AI 가 일할 PC·폴더를 먼저 정하세요',
-  AGENT_NOT_LOGGED_IN: 'PC 의 에이전트에 로그인돼 있지 않아요', TIMEOUT: 'PC 응답이 늦어요. 잠시 뒤 확인하세요',
-  REQ_NOT_PENDING: '이미 처리된 요청이에요', EXTERNAL_DISABLED: '이 PC 는 외부 연동을 꺼 두었어요',
-};
-const errText = (e: any) => t(ERR_TEXT[String(e?.code || '')] || '문제가 생겼어요. 다시 시도해 주세요');
+const SW = 1.8;
 
 function levelColor(l: ChannelLevel | null | undefined): string | null {
   const C = v2.colors;
@@ -52,29 +40,35 @@ function levelColor(l: ChannelLevel | null | undefined): string | null {
   if (l === 'success') return C.success;
   return null;
 }
-function clock(iso: string | null | undefined): string {
+function ago(iso: string | null | undefined): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return '';
-  const hh = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return hh;
-  return `${d.getMonth() + 1}/${d.getDate()} ${hh}`;
+  const d = Date.parse(iso); if (!d) return '';
+  const s = Math.max(0, (Date.now() - d) / 1000);
+  if (s < 60) return t('방금');
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
 }
-function docsUrlOf(webhookUrl: string): string {
-  const m = /^(https?:\/\/[^/]+)/.exec(webhookUrl || '');
-  return `${m ? m[1] : 'https://codingpt-back.ghmate.com'}/api/v1/docs/channels`;
+function useDeviceName() {
+  const S = useWorkspaceShell();
+  return useCallback((id: number) => { const d = S.pcDevices().find((x: any) => Number(x.id) === Number(id)); return d ? d.name : null; }, [S]);
 }
-/** 다른 프로젝트의 에이전트에게 붙여 넣을 안내문 — 문서를 읽고 알아서 붙이게 한다. */
-export function agentGuideText(ch: Pick<Channel, 'webhookUrl' | 'name'>): string {
-  return [
-    `이 프로젝트에 문제가 생기면(서버 오류·크래시·배치 실패·헬스체크 실패 등) 내 CodingPT 앱의 「${ch.name}」 봇에게 알림이 가게 해 줘.`,
-    `- 방법 문서(먼저 읽어): ${docsUrlOf(ch.webhookUrl)}`,
-    `- 웹훅 URL: ${ch.webhookUrl}`,
-    '  이 URL 은 비밀값이야. 서버 환경변수 CODINGPT_WEBHOOK_URL 에만 넣고 코드·커밋·로그에 남기지 마.',
-    '문서의 규칙(실패는 무시·타임아웃 3초·dedupeKey 로 반복 묶기·비밀값/개인정보 제외)대로 붙이고, 테스트 알림 한 건을 보내 확인한 뒤 어떤 상황에 무엇을 보내게 했는지 표로 알려 줘.',
-  ].join('\n');
+export function badgeOf(c: Channel, activity: { state: string | null } | undefined, needs: number): Badge {
+  const ast = activity ? activity.state : c.agentState;
+  if (needs || ast === 'waiting') return 'needs';
+  if (ast === 'working') return 'working';
+  if ((c.lastLevel === 'error' || c.lastLevel === 'critical') && c.unreadCount) return 'error';
+  return null;
 }
+export function activityLine(c: Channel, activity: { state: string | null; text: string | null } | undefined, needs: number): string {
+  if (needs) return t('{n}개 결정 필요', { n: needs });
+  const ast = activity ? activity.state : c.agentState;
+  if (ast === 'working') return activity?.text || t('일하는 중');
+  if (ast === 'waiting') return t('답을 기다려요');
+  return c.lastPreview || c.description || t('아직 대화가 없어요');
+}
+
+type PanelTab = 'home' | 'auto' | 'connect';
 
 export default function ChannelsHost() {
   const C = v2.colors;
@@ -82,12 +76,14 @@ export default function ChannelsHost() {
   const insets = useSafeAreaInsets();
   const { isWide } = useResponsive();
   const { openDrawer, dockedOpen, toggleDocked } = useDrawer();
-  const [edit, setEdit] = useState<{ id: number | null } | null>(null);   // 설정 시트(id null = 새 채널)
-  const [connect, setConnect] = useState<number | null>(null);              // 연동 시트
+  const deviceName = useDeviceName();
+  const [create, setCreate] = useState<{ tpl: BotTemplate | null } | null>(null);
+  const [templates, setTemplates] = useState(false);
+  const [settings, setSettings] = useState<number | null>(null);
+  const [panel, setPanel] = useState<{ tab: PanelTab; item?: number | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const say = useCallback((m: string) => { setToast(m); setTimeout(() => setToast((c) => (c === m ? null : c)), 2400); }, []);
 
-  //  사이드바 미읽음 배지 — 화면을 열기 전에도 목록을 읽어 둔다(시작 시 + 앱이 앞으로 올 때). 실시간은 channel_event.
   useEffect(() => {
     void refreshChannels();
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') void refreshChannels(); });
@@ -97,41 +93,47 @@ export default function ChannelsHost() {
   useEffect(() => {
     if (!st.open) return undefined;
     setChannelsBackHandler(() => {
-      if (edit) { setEdit(null); return true; }
-      if (connect != null) { setConnect(null); return true; }
+      if (create) { setCreate(null); return true; }
+      if (templates) { setTemplates(false); return true; }
+      if (settings != null) { setSettings(null); return true; }
+      if (panel) { setPanel(null); return true; }
       if (st.selected != null) { selectChannel(null); return true; }
       closeChannels(); return true;
     });
     return () => setChannelsBackHandler(null);
-  }, [st.open, st.selected, edit, connect]);
+  }, [st.open, st.selected, create, templates, settings, panel]);
 
   if (!st.open) return null;
   const sel = st.selected != null ? st.channels.find((c) => c.id === st.selected) || null : null;
   const menuBtn = !isWide || !dockedOpen ? (
-    <IconButton onPress={isWide ? toggleDocked : openDrawer} accessibilityLabel={t('메뉴')} size={38}><SidebarSimple size={20} color={C.text2} /></IconButton>
+    <IconButton onPress={isWide ? toggleDocked : openDrawer} accessibilityLabel={t('메뉴')} size={38}><PanelLeft size={19} color={C.text2} strokeWidth={SW} /></IconButton>
   ) : <View style={{ width: 6 }} />;
+  const needs = sel ? needsYouCount(sel.id) : 0;
+  const act = sel ? st.activity[sel.id] : undefined;
 
   const header = sel ? (
-    <View style={{ flexDirection: 'row', alignItems: 'center', height: 48, paddingHorizontal: 6, gap: 2, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.surface }}>
-      <IconButton onPress={() => selectChannel(null)} accessibilityLabel={t('목록으로')} size={38}><CaretLeft size={20} color={C.text2} /></IconButton>
-      <BotAvatar name={sel.name} size={30} />
-      <View style={{ flex: 1, minWidth: 0, marginLeft: 6 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text, fontSize: v2.font.size.body, fontWeight: '600' }}>{sel.name}</Text>
-          {sel.muted ? <BellSlash size={13} color={C.textDim} /> : null}
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: 52, paddingHorizontal: 4, gap: 6, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.surface }}>
+      <IconButton onPress={() => selectChannel(null)} accessibilityLabel={t('목록으로')} size={38}><ChevronLeft size={21} color={C.text2} strokeWidth={SW} /></IconButton>
+      <PressableRow onPress={() => setPanel({ tab: 'home' })} minHeight={0} radius={v2.radius.md} style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 4 }}>
+        <BotAvatar avatar={sel.avatar} size={30} badge={badgeOf(sel, act, needs)} ring={C.surface} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: C.text, fontSize: v2.font.size.body, fontWeight: '600' }}>{sel.name}</Text>
+          <Text numberOfLines={1} style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{activityLine(sel, act, needs)}</Text>
         </View>
-        <Text numberOfLines={1} style={{ color: C.textDim, fontSize: v2.font.size.caption }}>
-          {sel.description ? sel.description : (sel.cwd ? `${t('작업 폴더')} · ${sel.cwd.split('/').pop()}` : t('일할 곳을 정하지 않았어요'))}
-        </Text>
-      </View>
-      <IconButton onPress={() => setConnect(sel.id)} accessibilityLabel={t('연결')} size={38}><LinkIcon size={19} color={C.text2} /></IconButton>
-      <IconButton onPress={() => setEdit({ id: sel.id })} accessibilityLabel={t('봇 설정')} size={38}><DotsThree size={22} color={C.text2} weight="bold" /></IconButton>
+      </PressableRow>
+      <PressableScale onPress={() => { haptic.select(); setPanel({ tab: 'home' }); }} scaleTo={0.94} accessibilityRole="button" accessibilityLabel={t('할 일')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 9, borderRadius: 16, backgroundColor: needs ? C.elevated2 : 'transparent' }}>
+        <ListTodo size={17} color={needs ? C.text : C.text2} strokeWidth={SW} />
+        {needs ? <View style={{ minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: C.warn }}><Text style={{ color: '#1a1a1a', fontSize: 10.5, fontWeight: '700' }}>{needs}</Text></View> : null}
+      </PressableScale>
+      <IconButton onPress={() => setSettings(sel.id)} accessibilityLabel={t('봇 설정')} size={38}><Ellipsis size={20} color={C.text2} strokeWidth={SW} /></IconButton>
     </View>
   ) : (
-    <View style={{ flexDirection: 'row', alignItems: 'center', height: 44, paddingHorizontal: 6, gap: 4, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.surface }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: 48, paddingHorizontal: 6, gap: 4, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.surface }}>
       {menuBtn}
       <Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: v2.font.size.h2, fontWeight: '600' }}>{t('봇')}</Text>
-      <IconButton onPress={() => setEdit({ id: null })} accessibilityLabel={t('새 봇')} size={38}><Plus size={20} color={C.text2} /></IconButton>
+      <IconButton onPress={() => setTemplates(true)} accessibilityLabel={t('템플릿')} size={38}><LayoutTemplate size={18} color={C.text2} strokeWidth={SW} /></IconButton>
+      <IconButton onPress={() => setCreate({ tpl: null })} accessibilityLabel={t('새 봇')} size={38}><Plus size={20} color={C.text2} strokeWidth={SW} /></IconButton>
     </View>
   );
 
@@ -140,22 +142,23 @@ export default function ChannelsHost() {
       paddingTop: insets.top, paddingRight: insets.right, paddingLeft: isWide && dockedOpen ? 0 : insets.left, backgroundColor: C.surface }}>
       {header}
       <View style={{ flex: 1, backgroundColor: C.base, paddingBottom: sel ? 0 : insets.bottom }}>
-        {sel ? <ChannelRoom key={sel.id} ch={sel} say={say} onSetup={() => setEdit({ id: sel.id })} bottomInset={insets.bottom} />
-          : <ChannelList onCreate={() => setEdit({ id: null })} />}
+        {sel ? <BotRoom key={sel.id} ch={sel} say={say} onSetup={() => setSettings(sel.id)} onItem={(n) => setPanel({ tab: 'home', item: n })} bottomInset={insets.bottom} />
+          : <BotList onCreate={() => setCreate({ tpl: null })} onTemplates={() => setTemplates(true)} />}
       </View>
-      {edit ? (
-        <ChannelSettings
-          ch={edit.id != null ? st.channels.find((c) => c.id === edit.id) || null : null}
-          onClose={() => setEdit(null)} say={say}
-          onCreated={(ch) => { setEdit(null); selectChannel(ch.id); setTimeout(() => setConnect(ch.id), 350); }}
-        />
+      {sel && panel ? (
+        <PanelSheet ch={sel} tab={panel.tab} item={panel.item ?? null} onTab={(tab) => setPanel({ tab })} onClose={() => setPanel(null)} say={say}
+          runsOn={runsOnText(sel, deviceName)} onSettings={() => { setPanel(null); setSettings(sel.id); }} />
       ) : null}
-      {connect != null ? (
-        <ConnectSheet ch={st.channels.find((c) => c.id === connect) || null} onClose={() => setConnect(null)} say={say} />
+      {create ? <CreateSheet tpl={create.tpl} onClose={() => setCreate(null)} say={say} onTemplates={() => { setCreate(null); setTemplates(true); }}
+        onCreated={(ch) => { setCreate(null); selectChannel(ch.id); }} /> : null}
+      {templates ? <TemplatesSheet onClose={() => setTemplates(false)} onPick={(tp) => { setTemplates(false); setTimeout(() => setCreate({ tpl: tp }), 240); }} /> : null}
+      {settings != null ? (
+        <SettingsSheet ch={st.channels.find((c) => c.id === settings) || null} onClose={() => setSettings(null)} say={say}
+          onPanel={(tab) => { setSettings(null); setTimeout(() => setPanel({ tab }), 240); }} />
       ) : null}
       {toast ? (
         <ReAnimated.View entering={FadeIn.duration(150)} pointerEvents="none"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 90, alignItems: 'center' }}>
+          style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 96, alignItems: 'center' }}>
           <View style={{ paddingHorizontal: 14, paddingVertical: 9, borderRadius: v2.radius.lg, backgroundColor: C.elevated2 }}>
             <Text style={{ color: C.text, fontSize: v2.font.size.small }}>{toast}</Text>
           </View>
@@ -166,7 +169,7 @@ export default function ChannelsHost() {
 }
 
 // ── 목록 ─────────────────────────────────────────────────────────────────────
-function ChannelList({ onCreate }: { onCreate: () => void }) {
+function BotList({ onCreate, onTemplates }: { onCreate: () => void; onTemplates: () => void }) {
   const C = v2.colors;
   const st = useChannels();
   const [refreshing, setRefreshing] = useState(false);
@@ -174,46 +177,45 @@ function ChannelList({ onCreate }: { onCreate: () => void }) {
     return (
       <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
         <ReAnimated.View entering={FadeInDown.duration(220)} style={{ alignItems: 'center' }}>
-          <BotAvatar name="B" size={44} />
-          <Text style={{ marginTop: 14, color: C.text, fontSize: v2.font.size.h2, fontWeight: '600', textAlign: 'center' }}>{t('일을 맡길 봇을 만드세요')}</Text>
+          <View style={{ flexDirection: 'row' }}>
+            {['A1', 'E1', 'M1'].map((a, i) => (
+              <View key={a} style={{ marginLeft: i ? -12 : 0, borderRadius: 26, borderWidth: 3, borderColor: C.base }}><BotAvatar avatar={a} size={46} /></View>
+            ))}
+          </View>
+          <Text style={{ marginTop: 16, color: C.text, fontSize: v2.font.size.h2, fontWeight: '600', textAlign: 'center' }}>{t('봇에게 일을 맡기세요')}</Text>
           <Text style={{ marginTop: 8, color: C.text2, fontSize: v2.font.size.small, lineHeight: 20, textAlign: 'center', maxWidth: 340 }}>
-            {t('봇은 내 PC 에서 일하는 담당 에이전트예요. 서비스 알림(오류·CI·배포)을 받아 스스로 조사하고 카톡처럼 보고하며, 결정이 필요하면 물어봐요. 정해진 시각에 일을 시킬 수도 있어요.')}
+            {t('봇은 내 PC 에서 일하는 담당 에이전트예요. 서비스 알림을 받아 스스로 조사하고 보고하며, 결정이 필요하면 물어봐요.')}
           </Text>
-          <Button label={t('봇 만들기')} variant="primary" onPress={onCreate} style={{ marginTop: 20, minWidth: 180 }} />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 20 }}>
+            <Button label={t('새 봇')} variant="primary" onPress={onCreate} />
+            <Button label={t('템플릿에서')} variant="secondary" onPress={onTemplates} />
+          </View>
         </ReAnimated.View>
       </ScrollView>
     );
   }
   return (
-    <ScrollView contentContainerStyle={{ padding: 6 }}
+    <ScrollView contentContainerStyle={{ paddingVertical: 6, paddingHorizontal: 6 }}
       refreshControl={<RefreshControl refreshing={refreshing} tintColor={C.text3} onRefresh={async () => { setRefreshing(true); await refreshChannels(); setRefreshing(false); }} />}>
       {st.channels.map((c, i) => {
-        const dot = levelColor(c.lastLevel);
+        const needs = needsYouCount(c.id);
         const a = st.activity[c.id];
-        const ast = a ? a.state : c.agentState;
-        const working = ast === 'working' || ast === 'waiting';
+        const count = needs || (c.muted ? 0 : c.unreadCount || 0);
         return (
           <ReAnimated.View key={c.id} entering={FadeInDown.duration(180).delay(Math.min(i, 8) * 25)}>
             <PressableRow onPress={() => { haptic.select(); selectChannel(c.id); }} radius={v2.radius.md}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 10 }}>
-              <View>
-                <BotAvatar name={c.name} size={36} />
-                {(dot && c.unreadCount) || needsYouCount(c.id) ? <View style={{ position: 'absolute', top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: needsYouCount(c.id) ? C.warn : (dot as string), borderWidth: 1.5, borderColor: C.base }} /> : null}
-              </View>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, paddingVertical: 10 }}>
+              <BotAvatar avatar={c.avatar} size={42} badge={badgeOf(c, a, needs)} ring={C.base} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text, fontSize: v2.font.size.body, fontWeight: c.unreadCount ? '600' : '500' }}>{c.name}</Text>
-                  {c.muted ? <BellSlash size={12} color={C.textDim} /> : null}
-                  <View style={{ flex: 1 }} />
-                  <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{clock(c.lastMessageAt || c.createdAt)}</Text>
+                  <Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: v2.font.size.body, fontWeight: c.unreadCount || needs ? '600' : '500' }}>{c.name}</Text>
+                  <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{ago(c.lastMessageAt || c.createdAt)}</Text>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                  <Text numberOfLines={1} style={{ flex: 1, color: working ? C.text2 : C.text3, fontSize: v2.font.size.small }}>
-                    {working ? t('일하는 중이에요') : needsYouCount(c.id) ? t('결정이 필요한 일 {n}개', { n: needsYouCount(c.id) }) : (c.lastPreview || t('아직 대화가 없어요'))}
-                  </Text>
-                  {c.unreadCount ? (
-                    <View style={{ minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: c.muted ? C.elevated2 : C.text }}>
-                      <Text style={{ color: c.muted ? C.text2 : C.base, fontSize: 11, fontWeight: '700' }}>{c.unreadCount > 99 ? '99+' : c.unreadCount}</Text>
+                  <Text numberOfLines={1} style={{ flex: 1, color: needs ? C.text2 : C.text3, fontSize: v2.font.size.small }}>{activityLine(c, a, needs)}</Text>
+                  {count ? (
+                    <View style={{ minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: needs ? C.warn : C.text }}>
+                      <Text style={{ color: needs ? '#1a1a1a' : C.base, fontSize: 11, fontWeight: '700' }}>{count > 99 ? '99+' : count}</Text>
                     </View>
                   ) : null}
                 </View>
@@ -226,33 +228,33 @@ function ChannelList({ onCreate }: { onCreate: () => void }) {
   );
 }
 
-// ── 방 ───────────────────────────────────────────────────────────────────────
-function ChannelRoom({ ch, say, onSetup, bottomInset }: { ch: Channel; say: (m: string) => void; onSetup: () => void; bottomInset: number }) {
+// ── 방(홈 채팅) ───────────────────────────────────────────────────────────────
+function BotRoom({ ch, say, onSetup, onItem, bottomInset }: { ch: Channel; say: (m: string) => void; onSetup: () => void; onItem: (n: number) => void; bottomInset: number }) {
   const C = v2.colors;
   const st = useChannels();
   const S = useWorkspaceShell();
+  const deviceName = useDeviceName();
   const msgs = st.messages[ch.id];
   const act = st.activity[ch.id];
   const [text, setText] = useState('');
   const [refs, setRefs] = useState<number[]>([]);
   const [sending, setSending] = useState(false);
   const [kb, setKb] = useState(false);
+  const [openEv, setOpenEv] = useState<Set<number>>(new Set());
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
   const atBottom = useRef(true);
-  //  AI 상태는 agent 이벤트(act)가 정본 — 채널 사본의 agentState 는 읽음 처리 응답 등에 실려 늦게 도착할 수 있다.
   const ast = act ? act.state : ch.agentState;
   const working = ast === 'working';
   const waiting = ast === 'waiting';
-  const [tab, setTab] = useState<'chat' | 'items' | 'auto'>('chat');
   const needs = needsYouCount(ch.id);
+  const itemTitle = (n: number) => (st.items[ch.id] || []).find((x) => x.number === n)?.title || '';
 
   useEffect(() => {
     const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKb(true));
     const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKb(false));
     return () => { a.remove(); b.remove(); };
   }, []);
-  //  새 글이 오면 바닥에 있을 때만 따라 내려간다(위를 읽는 중이면 그대로)
   useEffect(() => { if (atBottom.current) setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 60); }, [msgs?.length, act?.text]);
 
   const refMsgs = useMemo(() => (msgs || []).filter((m) => refs.includes(m.id)), [msgs, refs]);
@@ -275,7 +277,7 @@ function ChannelRoom({ ch, say, onSetup, bottomInset }: { ch: Channel; say: (m: 
     } finally { setSending(false); }
   }, [text, refs, sending, ch, onSetup, say]);
 
-  const askAi = useCallback((m: ChannelMessage) => {
+  const askBot = useCallback((m: ChannelMessage) => {
     haptic.select();
     setRefs((r) => (r.includes(m.id) ? r : [...r, m.id].slice(-5)));
     if (!text.trim()) setText(t('이 알림 원인을 찾아서 고쳐 줘'));
@@ -302,26 +304,11 @@ function ChannelRoom({ ch, say, onSetup, bottomInset }: { ch: Channel; say: (m: 
     } catch (e: any) { say(errText(e)); }
   }, [ch.id, say]);
 
-  const tabs = (
-    <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.surface }}>
-      <Seg<'chat' | 'items' | 'auto'> value={tab} onChange={(v) => { haptic.select(); setTab(v); }}
-        options={[{ v: 'chat', label: t('대화') }, { v: 'items', label: needs ? `${t('할 일')} ${needs}` : t('할 일') }, { v: 'auto', label: t('자동화') }]} />
-    </View>
-  );
-  if (tab !== 'chat') {
-    return (
-      <View style={{ flex: 1 }}>
-        {tabs}
-        <View style={{ flex: 1, paddingBottom: bottomInset }}>
-          {tab === 'items' ? <ItemsPane ch={ch} say={say} /> : <AutomationsPane ch={ch} say={say} />}
-        </View>
-      </View>
-    );
-  }
+  const toggleEv = (id: number) => setOpenEv((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 48 : 0}>
-      {tabs}
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 12, paddingBottom: 16, gap: 10 }}
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 52 : 0}>
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16, gap: 12 }}
         keyboardShouldPersistTaps="handled"
         onScroll={(e) => {
           const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -330,127 +317,165 @@ function ChannelRoom({ ch, say, onSetup, bottomInset }: { ch: Channel; say: (m: 
         }}
         scrollEventThrottle={100}
         onContentSizeChange={() => { if (atBottom.current) scrollRef.current?.scrollToEnd({ animated: false }); }}>
-        {!msgs ? <Text style={{ color: C.textDim, textAlign: 'center', marginTop: 40 }}>{t('불러오는 중…')}</Text> : null}
+        {!msgs ? <View style={{ alignItems: 'center', paddingTop: 40 }}><Spinner size={18} /></View> : null}
+        {msgs && !msgs.length ? (
+          <View style={{ alignItems: 'center', paddingTop: 48, gap: 8 }}>
+            <BotAvatar avatar={ch.avatar} size={52} />
+            <Text style={{ color: C.text, fontSize: v2.font.size.body, fontWeight: '600' }}>{ch.name}</Text>
+            <Text style={{ color: C.text3, fontSize: v2.font.size.small, textAlign: 'center', maxWidth: 300 }}>{ch.description || t('무엇이든 맡겨 보세요')}</Text>
+          </View>
+        ) : null}
         {(msgs || []).map((m) => (
-          <ReAnimated.View key={m.id} entering={FadeInDown.duration(180)}>
-            {m.role === 'event' ? <EventCard m={m} picked={refs.includes(m.id)} onAsk={() => askAi(m)} />
-              : m.role === 'user' ? (m.meta?.auto ? <AutoLine m={m} /> : <UserBubble m={m} />)
-              : m.role === 'agent' ? (m.meta?.quiet ? <SystemLine m={m} /> : <AgentBubble m={m} bot={ch.name} needs={m.meta?.items?.length ? () => setTab('items') : undefined} onOpenThread={ch.threadId === m.threadId ? openThread : undefined} />)
+          <ReAnimated.View key={m.id} entering={FadeInDown.duration(160)}>
+            {m.role === 'event' ? <EventLine m={m} open={openEv.has(m.id)} picked={refs.includes(m.id)} onToggle={() => toggleEv(m.id)} onAsk={() => askBot(m)} />
+              : m.role === 'user' ? (m.meta?.auto ? <AutoLine m={m} onItem={onItem} /> : <UserBubble m={m} />)
+              : m.role === 'agent' ? (m.meta?.quiet ? <Line icon={<CircleCheck size={15} color={C.text3} strokeWidth={SW} />} text={m.body || t('확인함')} at={m.createdAt} muted />
+                : <AgentBlock m={m} itemTitle={itemTitle} onItem={onItem} onThread={ch.threadId === m.threadId ? openThread : undefined} />)
               : m.meta?.event === 'request' ? <RequestCard m={m} onRespond={respond} onOpenThread={openThread} />
-              : <SystemLine m={m} />}
+              : <Line icon={<View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: m.level === 'error' ? C.error : C.borderControl }} />} text={m.body ? t(m.body) : ''} at={m.createdAt} muted err={m.level === 'error'} />}
           </ReAnimated.View>
         ))}
       </ScrollView>
 
       {working || waiting ? (
-        <ReAnimated.View entering={FadeIn.duration(150)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 7, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.surface }}>
-          <PulseDot />
-          <Text numberOfLines={1} style={{ flex: 1, color: C.text2, fontSize: v2.font.size.small }}>
-            {waiting ? t('봇이 답을 기다려요') : (act?.text ? `${t('일하는 중')} · ${act.text}` : t('일하는 중'))}
-          </Text>
-          {ch.threadId ? <IconButton onPress={openThread} accessibilityLabel={t('대화 열기')} size={32}><ChatCircleText size={17} color={C.text2} /></IconButton> : null}
-          {working ? <IconButton onPress={() => { haptic.select(); api.interruptAgent(ch.id).catch((e) => say(errText(e))); }} accessibilityLabel={t('중단')} size={32}><Stop size={16} color={C.text2} weight="fill" /></IconButton> : null}
+        <ReAnimated.View entering={FadeIn.duration(150)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 6 }}>
+          <Spinner size={13} />
+          <Text numberOfLines={1} style={{ flex: 1, color: C.text3, fontSize: v2.font.size.small }}>{waiting ? t('답을 기다려요') : (act?.text || t('일하는 중'))}</Text>
+          {ch.threadId ? <IconButton onPress={openThread} accessibilityLabel={t('대화 열기')} size={30}><MessageSquare size={15} color={C.text2} strokeWidth={SW} /></IconButton> : null}
+          {working ? <IconButton onPress={() => { haptic.select(); api.interruptAgent(ch.id).catch((e) => say(errText(e))); }} accessibilityLabel={t('멈추기')} size={30}><Square size={13} color={C.text2} strokeWidth={2.2} /></IconButton> : null}
         </ReAnimated.View>
       ) : null}
 
-      <View style={{ borderTopWidth: working || waiting ? 0 : 1, borderTopColor: C.border, backgroundColor: C.surface, paddingHorizontal: 10, paddingTop: 8, paddingBottom: kb ? 8 : Math.max(bottomInset, 8) }}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: kb ? 8 : Math.max(bottomInset, 10), backgroundColor: C.base }}>
         {!ch.deviceId || !ch.cwd ? (
-          <PressableRow onPress={onSetup} radius={v2.radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, marginBottom: 6, backgroundColor: C.elevated }}>
-            <Laptop size={16} color={C.text2} />
+          <PressableRow onPress={onSetup} radius={v2.radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, marginBottom: 6, backgroundColor: C.elevated }}>
+            <Monitor size={15} color={C.text2} strokeWidth={SW} />
             <Text style={{ flex: 1, color: C.text2, fontSize: v2.font.size.small }}>{t('봇이 일할 PC·폴더를 정하세요')}</Text>
             <Text style={{ color: C.text, fontSize: v2.font.size.small, fontWeight: '600' }}>{t('정하기')}</Text>
           </PressableRow>
         ) : null}
-        <NeedsYouStrip count={needs} onPress={() => setTab('items')} />
+        {needs ? (
+          <PressableRow onPress={() => onItem(-1)} radius={v2.radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, marginBottom: 6, backgroundColor: C.elevated }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.warn }} />
+            <Text style={{ flex: 1, color: C.text, fontSize: v2.font.size.small }}>{t('결정이 필요한 일 {n}개', { n: needs })}</Text>
+            <ChevronRight size={14} color={C.text3} strokeWidth={SW} />
+          </PressableRow>
+        ) : null}
         {refMsgs.length ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 6 }} keyboardShouldPersistTaps="handled">
             {refMsgs.map((m) => (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 28, paddingLeft: 9, paddingRight: 3, borderRadius: v2.radius.sm, backgroundColor: C.elevated2, maxWidth: 240 }}>
                 {levelColor(m.level) ? <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: levelColor(m.level) as string }} /> : null}
                 <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text2, fontSize: v2.font.size.caption }}>{m.title || m.body || t('알림')}</Text>
-                <IconButton onPress={() => setRefs((r) => r.filter((x) => x !== m.id))} accessibilityLabel={t('빼기')} size={24}><X size={11} color={C.textDim} /></IconButton>
+                <IconButton onPress={() => setRefs((r) => r.filter((x) => x !== m.id))} accessibilityLabel={t('빼기')} size={24}><X size={12} color={C.textDim} strokeWidth={SW} /></IconButton>
               </View>
             ))}
           </ScrollView>
         ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, borderRadius: v2.radius.composer, borderWidth: 1, borderColor: C.borderControl, backgroundColor: C.elevated, paddingLeft: 14, paddingRight: 5, paddingVertical: 5 }}>
+        <View style={{ borderRadius: 20, borderWidth: 1, borderColor: C.borderControl, backgroundColor: C.elevated, paddingLeft: 14, paddingRight: 6, paddingTop: 8, paddingBottom: 6 }}>
           <TextInput ref={inputRef} value={text} onChangeText={setText} multiline
-            placeholder={ch.cwd ? t('{name}에게 메시지', { name: ch.name }) : t('먼저 일할 PC·폴더를 정하세요')} placeholderTextColor={C.textDim}
-            style={{ flex: 1, maxHeight: 120, minHeight: 34, paddingTop: 8, paddingBottom: 8, color: C.text, fontSize: v2.font.size.body }} />
-          <PressableScale onPress={send} disabled={!text.trim() || sending} scaleTo={0.92} accessibilityRole="button" accessibilityLabel={t('보내기')}
-            style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: text.trim() && !sending ? C.text : C.elevated2 }}>
-            <ArrowUp size={17} color={text.trim() && !sending ? C.base : C.textDim} weight="bold" />
-          </PressableScale>
+            placeholder={ch.cwd ? t('{name}에게 무엇이든 맡기세요', { name: ch.name }) : t('먼저 일할 PC·폴더를 정하세요')} placeholderTextColor={C.textDim}
+            style={{ maxHeight: 130, minHeight: 24, paddingTop: 2, paddingBottom: 4, color: C.text, fontSize: v2.font.size.body }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text numberOfLines={1} style={{ flex: 1, color: C.textDim, fontSize: v2.font.size.caption }}>{runsOnText(ch, deviceName)}</Text>
+            <PressableScale onPress={send} disabled={!text.trim() || sending} scaleTo={0.92} accessibilityRole="button" accessibilityLabel={t('보내기')}
+              style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: text.trim() && !sending ? C.text : C.elevated2 }}>
+              <ArrowUp size={17} color={text.trim() && !sending ? C.base : C.textDim} strokeWidth={2.4} />
+            </PressableScale>
+          </View>
         </View>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-function PulseDot() {
+function Line({ icon, text, at, muted, err, children }: { icon: React.ReactNode; text?: string; at?: string; muted?: boolean; err?: boolean; children?: React.ReactNode }) {
   const C = v2.colors;
-  const [on, setOn] = useState(true);
-  useEffect(() => { const i = setInterval(() => setOn((v) => !v), 700); return () => clearInterval(i); }, []);
-  return <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.text2, opacity: on ? 1 : 0.3 }} />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 9 }}>
+      <View style={{ width: 16, height: 20, alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+        {children || <Text style={{ flexShrink: 1, color: err ? C.error : (muted ? C.text3 : C.text2), fontSize: v2.font.size.small, lineHeight: 20 }}>{text}</Text>}
+      </View>
+      {at ? <Text style={{ color: C.textDim, fontSize: 11, lineHeight: 20 }}>{clockText(at)}</Text> : null}
+    </View>
+  );
 }
 
-function EventCard({ m, picked, onAsk }: { m: ChannelMessage; picked: boolean; onAsk: () => void }) {
+function EventLine({ m, open, picked, onToggle, onAsk }: { m: ChannelMessage; open: boolean; picked: boolean; onToggle: () => void; onAsk: () => void }) {
   const C = v2.colors;
   const col = levelColor(m.level);
-  const [open, setOpen] = useState(false);
-  const long = (m.body || '').length > 280 || (m.body || '').split('\n').length > 6;
   return (
-    <View style={{ borderRadius: v2.radius.lg, borderWidth: 1, borderColor: picked ? C.borderStrong : C.border, backgroundColor: C.elevated, overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row' }}>
-        <View style={{ width: 3, backgroundColor: col || C.borderControl }} />
-        <View style={{ flex: 1, padding: 12, paddingLeft: 11 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={{ color: col || C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>{t(LEVEL_TEXT[m.level || 'info'] || '정보')}</Text>
-            {m.source ? <Text numberOfLines={1} style={{ flexShrink: 1, color: C.textDim, fontSize: v2.font.size.caption }}>· {m.source}</Text> : null}
-            <View style={{ flex: 1 }} />
-            {m.repeatCount > 1 ? (
-              <View style={{ paddingHorizontal: 6, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: C.elevated2 }}>
-                <Text style={{ color: C.text2, fontSize: 11, fontWeight: '600' }}>×{m.repeatCount}</Text>
-              </View>
-            ) : null}
-            <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{clock(m.updatedAt || m.createdAt)}</Text>
-          </View>
-          {m.title ? <Text selectable style={{ marginTop: 5, color: C.text, fontSize: v2.font.size.body, fontWeight: '600', lineHeight: 21 }}>{m.title}</Text> : null}
-          {m.body ? (
-            <PressableRow onPress={long ? () => setOpen((v) => !v) : undefined} disabled={!long} minHeight={0} radius={v2.radius.sm} style={{ marginTop: 5 }}>
-              <Text selectable numberOfLines={open || !long ? undefined : 6}
-                style={{ color: C.text2, fontSize: v2.font.size.small, lineHeight: 19, fontFamily: /\n\s+at |Error|Exception|Traceback/.test(m.body) ? v2.font.mono : v2.font.sans }}>{m.body}</Text>
-              {long ? <Text style={{ marginTop: 3, color: C.textDim, fontSize: v2.font.size.caption }}>{open ? t('접기') : t('더 보기')}</Text> : null}
-            </PressableRow>
-          ) : null}
+    <View>
+      <PressableRow onPress={onToggle} minHeight={0} radius={v2.radius.sm} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+        <View style={{ width: 16, height: 20, alignItems: 'center', justifyContent: 'center' }}><BellRing size={15} color={C.text3} strokeWidth={SW} /></View>
+        {col ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: col }} /> : null}
+        <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text3, fontSize: v2.font.size.small }}>{m.source || t('웹훅')}</Text>
+        <Text style={{ color: C.textDim, fontSize: v2.font.size.small }}>·</Text>
+        <Text numberOfLines={1} style={{ flex: 1, color: picked ? C.text : C.text2, fontSize: v2.font.size.small, fontWeight: picked ? '600' : '400' }}>{m.title || (m.body || '').split('\n')[0] || t('알림')}</Text>
+        {m.repeatCount > 1 ? <Text style={{ color: C.text3, fontSize: 11 }}>×{m.repeatCount}</Text> : null}
+        <Text style={{ color: C.textDim, fontSize: 11 }}>{clockText(m.updatedAt || m.createdAt)}</Text>
+        {open ? <ChevronDown size={13} color={C.textDim} strokeWidth={SW} /> : <ChevronRight size={13} color={C.textDim} strokeWidth={SW} />}
+      </PressableRow>
+      {open ? (
+        <ReAnimated.View entering={FadeIn.duration(140)} style={{ marginLeft: 25, marginTop: 6, padding: 11, gap: 8, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.elevated }}>
+          {m.body ? <Text selectable style={{ color: C.text2, fontSize: v2.font.size.caption, lineHeight: 17, fontFamily: /\n\s+at |Error|Exception|Traceback/.test(m.body) ? v2.font.mono : v2.font.sans }}>{m.body}</Text> : null}
           {m.fields?.length ? (
-            <View style={{ marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {m.fields.map((f, i) => (
-                <View key={i} style={{ flexDirection: 'row', maxWidth: '100%', borderRadius: v2.radius.sm, backgroundColor: C.elevated2, paddingHorizontal: 7, paddingVertical: 3 }}>
-                  <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: v2.font.size.caption }}>
-                    <Text style={{ color: C.textDim }}>{f.label} </Text><Text style={{ color: C.text2 }}>{f.value}</Text>
-                  </Text>
+                <View key={i} style={{ borderRadius: 5, backgroundColor: C.elevated2, paddingHorizontal: 7, paddingVertical: 3, maxWidth: '100%' }}>
+                  <Text numberOfLines={2} style={{ fontSize: v2.font.size.caption }}><Text style={{ color: C.textDim }}>{f.label} </Text><Text style={{ color: C.text2 }}>{f.value}</Text></Text>
                 </View>
               ))}
             </View>
           ) : null}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
             <PressableScale onPress={onAsk} scaleTo={0.96} accessibilityRole="button"
               style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: v2.radius.sm, backgroundColor: picked ? C.selected : C.elevated2 }}>
-              {picked ? <Check size={13} color={C.text} weight="bold" /> : <Sparkle size={13} color={C.text} />}
-              <Text style={{ color: C.text, fontSize: v2.font.size.small, fontWeight: '500' }}>{picked ? t('지시에 붙임') : t('봇에게 맡기기')}</Text>
+              {picked ? <Check size={13} color={C.text} strokeWidth={2.2} /> : <Reply size={13} color={C.text} strokeWidth={SW} />}
+              <Text style={{ color: C.text, fontSize: v2.font.size.small }}>{picked ? t('지시에 붙임') : t('봇에게 맡기기')}</Text>
             </PressableScale>
             {m.url ? (
               <PressableScale onPress={() => Linking.openURL(m.url as string).catch(() => {})} scaleTo={0.96} accessibilityRole="link"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: v2.radius.sm, borderWidth: 1, borderColor: C.borderControl }}>
-                <ArrowSquareOut size={13} color={C.text2} />
-                <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{t('링크')}</Text>
+                <ExternalLink size={13} color={C.text2} strokeWidth={SW} />
+                <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{t('열기')}</Text>
               </PressableScale>
             ) : null}
           </View>
-        </View>
-      </View>
+        </ReAnimated.View>
+      ) : null}
     </View>
+  );
+}
+
+function ItemChip({ n, title, onPress }: { n: number; title?: string; onPress: () => void }) {
+  const C = v2.colors;
+  return (
+    <PressableScale onPress={onPress} scaleTo={0.95} accessibilityRole="button"
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 22, paddingHorizontal: 7, borderRadius: 6, borderWidth: 1, borderColor: C.borderControl, backgroundColor: C.elevated, maxWidth: 240 }}>
+      <Text numberOfLines={1} style={{ color: C.text2, fontSize: v2.font.size.caption }}>#{n}{title ? ` ${title}` : ''}</Text>
+    </PressableScale>
+  );
+}
+function AutoLine({ m, onItem }: { m: ChannelMessage; onItem: (n: number) => void }) {
+  const C = v2.colors;
+  const a = m.meta?.auto || {};
+  if (a.kind === 'item') {
+    return (
+      <Line icon={<Reply size={15} color={C.text3} strokeWidth={SW} />} at={m.createdAt}>
+        <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{t('할 일에 답함')}</Text>
+        <ItemChip n={a.number} onPress={() => onItem(a.number)} />
+      </Line>
+    );
+  }
+  const Ic = a.kind === 'schedule' ? CalendarClock : Zap;
+  return (
+    <Line icon={<Ic size={15} color={C.text3} strokeWidth={SW} />} at={m.createdAt}>
+      <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{a.kind === 'schedule' ? t('예약') : t('자동 착수')}</Text>
+      <Text style={{ color: C.textDim, fontSize: v2.font.size.small }}>·</Text>
+      <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text2, fontSize: v2.font.size.small }}>{a.name || ''}</Text>
+    </Line>
   );
 }
 
@@ -459,60 +484,34 @@ function UserBubble({ m }: { m: ChannelMessage }) {
   const n = m.meta?.refs?.length || 0;
   return (
     <View style={{ alignItems: 'flex-end' }}>
-      <View style={{ maxWidth: '86%', borderRadius: 16, borderBottomRightRadius: 5, paddingHorizontal: 13, paddingVertical: 9, backgroundColor: C.elevated2 }}>
+      <View style={{ maxWidth: '84%', borderRadius: 18, paddingHorizontal: 13, paddingVertical: 9, backgroundColor: C.elevated2 }}>
         <Text selectable style={{ color: C.text, fontSize: v2.font.size.body, lineHeight: 21 }}>{m.body}</Text>
       </View>
-      <Text style={{ marginTop: 3, marginRight: 4, color: C.textDim, fontSize: v2.font.size.caption }}>
-        {n ? `${t('알림 {n}개와 함께', { n })} · ` : ''}{clock(m.createdAt)}
-      </Text>
+      {n ? <Text style={{ marginTop: 3, marginRight: 4, color: C.textDim, fontSize: v2.font.size.caption }}>{t('알림 {n}개와 함께', { n })}</Text> : null}
     </View>
   );
 }
 
-function AgentBubble({ m, bot, needs, onOpenThread }: { m: ChannelMessage; bot: string; needs?: () => void; onOpenThread?: () => void }) {
+function AgentBlock({ m, itemTitle, onItem, onThread }: { m: ChannelMessage; itemTitle: (n: number) => string; onItem: (n: number) => void; onThread?: () => void }) {
   const C = v2.colors;
   const tools = m.meta?.tools || 0;
+  const items: number[] = m.meta?.items || [];
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
-      <BotAvatar name={bot} size={30} />
-      <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-start' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-        <Text style={{ color: m.level === 'error' ? C.error : C.text2, fontSize: v2.font.size.caption, fontWeight: '600' }}>{bot}</Text>
-        <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{tools ? `${t('도구 {n}번', { n: tools })} · ` : ''}{clock(m.createdAt)}</Text>
-      </View>
-      <View style={{ maxWidth: '100%', alignSelf: 'stretch', borderRadius: 16, borderTopLeftRadius: 5, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: C.elevated, borderWidth: 1, borderColor: m.level === 'error' ? C.error : C.border }}>
-        <ChatMarkdown text={m.body || ''} />
-      </View>
-      {needs ? (
-        <PressableScale onPress={needs} scaleTo={0.96} accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, height: 30, paddingHorizontal: 10, borderRadius: v2.radius.sm, backgroundColor: C.elevated2 }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: C.warn }} />
-          <Text style={{ color: C.text, fontSize: v2.font.size.small, fontWeight: '500' }}>{t('결정하러 가기')}</Text>
-        </PressableScale>
+    <View style={{ gap: 6, paddingLeft: m.level === 'error' ? 10 : 0, borderLeftWidth: m.level === 'error' ? 2 : 0, borderLeftColor: C.error }}>
+      {tools ? (
+        <PressableRow onPress={onThread} disabled={!onThread} minHeight={0} radius={v2.radius.sm} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+          <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{t('도구 {n}번 사용', { n: tools })}</Text>
+          {onThread ? <ChevronRight size={13} color={C.text3} strokeWidth={SW} /> : null}
+        </PressableRow>
       ) : null}
-      {onOpenThread ? (
-        <PressableScale onPress={onOpenThread} scaleTo={0.96} accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6, height: 28, paddingHorizontal: 9, borderRadius: v2.radius.sm, borderWidth: 1, borderColor: C.borderControl }}>
-          <ChatCircleText size={13} color={C.text2} />
-          <Text style={{ color: C.text2, fontSize: v2.font.size.caption }}>{t('전체 대화 보기')}</Text>
-        </PressableScale>
-      ) : null}
-      </View>
+      <ChatMarkdown text={m.body || ''} />
+      {items.map((n) => (
+        <Line key={n} icon={<View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.warn }} />}>
+          <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{t('결정을 물었어요')}</Text>
+          <ItemChip n={n} title={itemTitle(n)} onPress={() => onItem(n)} />
+        </Line>
+      ))}
     </View>
-  );
-}
-
-/** 자동 실행·할 일 답변처럼 사람이 직접 친 게 아닌 지시 — 가운데 작은 줄(펼치면 전문). */
-function AutoLine({ m }: { m: ChannelMessage }) {
-  const C = v2.colors;
-  const [open, setOpen] = useState(false);
-  const a = m.meta?.auto || {};
-  const head = a.kind === 'schedule' ? `${t('예약 실행')} · ${a.name || ''}` : a.kind === 'event' ? `${t('자동 착수')} · ${a.name || ''}` : a.kind === 'item' ? t('할 일 #{n} 에 답함', { n: a.number }) : t('자동 지시');
-  return (
-    <PressableRow onPress={() => setOpen((v) => !v)} minHeight={0} radius={v2.radius.sm} style={{ alignItems: 'center', paddingVertical: 2 }}>
-      <Text style={{ color: C.textDim, fontSize: v2.font.size.caption, textAlign: 'center' }}>{head} · {clock(m.createdAt)}</Text>
-      {open && m.body ? <Text selectable style={{ marginTop: 4, color: C.text3, fontSize: v2.font.size.caption, lineHeight: 17, textAlign: 'center' }}>{m.body}</Text> : null}
-    </PressableRow>
   );
 }
 
@@ -521,19 +520,19 @@ function RequestCard({ m, onRespond, onOpenThread }: {
 }) {
   const C = v2.colors;
   const req = m.meta?.request;
-  if (!req) return <SystemLine m={m} />;
+  if (!req) return null;
   const pending = req.status === 'pending';
   const q = req.kind === 'question' && req.questions && req.questions.length === 1 ? req.questions[0] : null;
-  const doneText = { allowed: '허용함', denied: '거절함', answered: '답함', expired: '만료됨' }[req.status as string] || '처리됨';
+  const doneText = ({ allowed: '허용함', denied: '거절함', answered: '답함', expired: '만료됨' } as Record<string, string>)[req.status] || '처리됨';
   return (
-    <View style={{ borderRadius: v2.radius.lg, borderWidth: 1, borderColor: pending ? C.borderStrong : C.border, backgroundColor: C.elevated, padding: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+    <View style={{ borderRadius: v2.radius.lg, borderWidth: 1, borderColor: pending ? C.borderControl : C.border, backgroundColor: C.elevated, padding: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
         <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: pending ? C.warn : C.textDim }} />
-        <Text style={{ flex: 1, color: C.text, fontSize: v2.font.size.small, fontWeight: '600' }}>{t(m.title || 'AI 가 승인을 기다려요')}</Text>
-        <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{pending ? clock(m.createdAt) : t(doneText)}</Text>
+        <Text style={{ flex: 1, color: C.text, fontSize: v2.font.size.small, fontWeight: '600' }}>{t(m.title || '승인을 기다려요')}</Text>
+        <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{pending ? clockText(m.createdAt) : t(doneText)}</Text>
       </View>
       {req.tool ? <Text style={{ marginTop: 6, color: C.text3, fontSize: v2.font.size.caption }}>{req.tool}</Text> : null}
-      {req.summary ? <Text selectable style={{ marginTop: 3, color: C.text2, fontSize: v2.font.size.small, lineHeight: 19, fontFamily: req.kind === 'permission' ? v2.font.mono : v2.font.sans }} numberOfLines={8}>{req.summary}</Text> : null}
+      {req.summary ? <Text selectable numberOfLines={8} style={{ marginTop: 3, color: C.text2, fontSize: v2.font.size.small, lineHeight: 19, fontFamily: req.kind === 'permission' ? v2.font.mono : v2.font.sans }}>{req.summary}</Text> : null}
       {q ? <Text style={{ marginTop: 4, color: C.text, fontSize: v2.font.size.small }}>{q.question}</Text> : null}
       {pending ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
@@ -554,159 +553,236 @@ function RequestCard({ m, onRespond, onOpenThread }: {
   );
 }
 
-function SystemLine({ m }: { m: ChannelMessage }) {
+// ── 패널 시트(홈·자동화·연결) ──────────────────────────────────────────────────
+function PanelSheet({ ch, tab, item, onTab, onClose, say, runsOn, onSettings }: {
+  ch: Channel; tab: PanelTab; item: number | null; onTab: (t: PanelTab) => void; onClose: () => void; say: (m: string) => void; runsOn: string; onSettings: () => void;
+}) {
   const C = v2.colors;
+  const [visible, setVisible] = useState(true);
+  const close = () => { setVisible(false); setTimeout(onClose, 220); };
+  const needs = needsYouCount(ch.id);
+  const tabs: [PanelTab, string, React.ComponentType<any>, number][] = [['home', t('홈'), House, needs], ['auto', t('자동화'), CalendarClock, 0], ['connect', t('연결'), Plug, 0]];
   return (
-    <View style={{ alignItems: 'center', paddingVertical: 2 }}>
-      <Text style={{ color: m.level === 'error' ? C.error : C.textDim, fontSize: v2.font.size.caption, textAlign: 'center' }}>
-        {m.body ? t(m.body) : ''} · {clock(m.createdAt)}
-      </Text>
-    </View>
+    <Sheet visible={visible} onClose={close} title={ch.name} maxHeightPct={0.9}>
+      <View style={{ flexDirection: 'row', gap: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: C.border }}>
+        {tabs.map(([k, label, Ic, n]) => (
+          <PressableScale key={k} onPress={() => { haptic.select(); onTab(k); }} scaleTo={0.96} accessibilityRole="tab"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 11, borderRadius: v2.radius.sm, backgroundColor: tab === k ? C.selected : 'transparent' }}>
+            <Ic size={14} color={tab === k ? C.text : C.text3} strokeWidth={SW} />
+            <Text style={{ color: tab === k ? C.text : C.text2, fontSize: v2.font.size.small, fontWeight: tab === k ? '600' : '400' }}>{label}</Text>
+            {n ? <View style={{ minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.warn }}><Text style={{ color: '#1a1a1a', fontSize: 10, fontWeight: '700' }}>{n}</Text></View> : null}
+          </PressableScale>
+        ))}
+      </View>
+      <View style={{ flexShrink: 1, minHeight: 280, marginHorizontal: -14 }}>
+        {tab === 'home' ? <BotHome ch={ch} say={say} runsOn={runsOn} onSettings={onSettings} initialItem={item != null && item > 0 ? item : null} />
+          : tab === 'auto' ? <AutomationsPane ch={ch} say={say} /> : <ConnectPane ch={ch} say={say} />}
+      </View>
+    </Sheet>
   );
 }
 
-// ── 설정(만들기·고치기) ────────────────────────────────────────────────────────
-function ChannelSettings({ ch, onClose, onCreated, say }: { ch: Channel | null; onClose: () => void; onCreated: (c: Channel) => void; say: (m: string) => void }) {
+// ── 새 봇 · 템플릿 · 설정 ──────────────────────────────────────────────────────
+function PicturePicker({ value, onChange }: { value: string; onChange: (a: string) => void }) {
   const C = v2.colors;
+  return (
+    <ReAnimated.View entering={FadeIn.duration(140)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 10, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.base }}>
+      {MASCOTS.map((a) => (
+        <PressableScale key={a} onPress={() => { haptic.select(); onChange(a); }} scaleTo={0.9} accessibilityRole="button"
+          style={{ padding: 2, borderRadius: 24, borderWidth: 2, borderColor: value === a ? C.text2 : 'transparent' }}>
+          <BotAvatar avatar={a} size={40} />
+        </PressableScale>
+      ))}
+    </ReAnimated.View>
+  );
+}
+function NameHead({ avatar, name, onName, onPicture, autoFocus }: { avatar: string; name: string; onName: (v: string) => void; onPicture: () => void; autoFocus?: boolean }) {
+  const C = v2.colors;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <PressableScale onPress={onPicture} scaleTo={0.94} accessibilityRole="button" accessibilityLabel={t('프로필 바꾸기')}>
+        <BotAvatar avatar={avatar} size={58} />
+        <View style={{ position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: C.elevated2, borderWidth: 2, borderColor: C.elevated }}>
+          <Pencil size={11} color={C.text2} strokeWidth={2} />
+        </View>
+      </PressableScale>
+      <TextInput value={name} onChangeText={onName} maxLength={60} placeholder={t('이름')} placeholderTextColor={C.textDim} autoFocus={autoFocus} autoCorrect={false}
+        style={{ flex: 1, color: C.text, fontSize: 22, fontWeight: '600', paddingVertical: 6 }} />
+    </View>
+  );
+}
+function useRunsOn(init: { deviceId: number | null; cwd: string | null; mode: AgentMode }) {
   const S = useWorkspaceShell();
-  const pcs = S.pcDevices().filter((d) => d.runnerKind !== 'cloud');
-  const [visible, setVisible] = useState(true);
-  const [name, setName] = useState(ch?.name || '');
-  const [deviceId, setDeviceId] = useState<number | null>(ch ? ch.deviceId : (pcs.length ? Number(S.resolvedDeviceId() || pcs[0].id) : null));
-  const [cwd, setCwd] = useState<string | null>(ch ? ch.cwd : null);
-  const [mode, setMode] = useState<AgentMode>(ch?.agentMode || 'default');
-  const [worktree, setWorktree] = useState(!!ch?.useWorktree);
-  const [muted, setMuted] = useState(!!ch?.muted);
-  const [busy, setBusy] = useState(false);
-  const [template, setTemplate] = useState<string | null>(null);
-  const [soul, setSoul] = useState(ch?.soul || '');
-  const [memory, setMemory] = useState(ch?.memory || '');
-  const close = () => { setVisible(false); setTimeout(onClose, 220); };
+  const pcs = S.pcDevices().filter((d: any) => d.runnerKind !== 'cloud');
+  const [deviceId, setDeviceId] = useState<number | null>(init.deviceId);
+  const [cwd, setCwd] = useState<string | null>(init.cwd);
+  const [mode, setMode] = useState<AgentMode>(init.mode);
   const folders = useMemo(() => (deviceId ? S.workspacesForDevice(String(deviceId)) : [])
     .filter((w: any) => w.localPath && !/\/\.codingpt\//.test(w.localPath))
-    .map((w: any) => ({ cwd: String(w.localPath), name: S.wsDisplayName(w) }))
-    .filter((x, i, a) => a.findIndex((y) => y.cwd === x.cwd) === i), [S, deviceId]);
-  useEffect(() => { if (!ch && !cwd && folders.length) setCwd(folders[0].cwd); }, [folders]); // eslint-disable-line react-hooks/exhaustive-deps
+    .map((w: any) => ({ cwd: String(w.localPath), name: S.wsDisplayName(w) as string }))
+    .filter((x: any, i: number, a: any[]) => a.findIndex((y) => y.cwd === x.cwd) === i), [S, deviceId]);
+  //  새로 고른 PC 면 첫 폴더를 미리 고른다(기존 봇의 폴더는 그대로 둔다)
+  useEffect(() => { if (deviceId && !cwd && folders.length) setCwd(folders[0].cwd); }, [folders]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stale = deviceId != null && !pcs.some((d: any) => Number(d.id) === deviceId);
+  const C = v2.colors;
+  const node = (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>{t('실행 위치')}</Text>
+      <SelectRow<number | null> label={t('PC')} value={deviceId} onChange={(v) => { setDeviceId(v); setCwd(null); }}
+        options={[{ v: null, label: t('정하지 않음 — 알림만 받기') }, ...(stale ? [{ v: deviceId, label: t('연결이 끊긴 PC') }] : []),
+          ...pcs.map((d: any) => ({ v: Number(d.id), label: String(d.name), sub: d.online ? t('연결됨') : t('꺼져 있음') }))]} />
+      <SelectRow<string | null> label={t('폴더')} value={cwd} disabled={!deviceId} onChange={setCwd}
+        options={folders.length ? folders.map((f: any) => ({ v: f.cwd, label: f.name, sub: f.cwd })) : [{ v: cwd, label: cwd ? cwd.split('/').pop() || cwd : t('워크스페이스가 없어요') }]} />
+      <SelectRow<string> label={t('권한')} value={mode} disabled={!deviceId} onChange={(v) => setMode(v as AgentMode)} options={MODE_OPTS.map((o) => ({ v: o.v, label: t(o.label) }))} />
+    </View>
+  );
+  return { deviceId, cwd: deviceId ? cwd : null, mode, node };
+}
 
+function CreateSheet({ tpl, onClose, onCreated, onTemplates, say }: { tpl: BotTemplate | null; onClose: () => void; onCreated: (c: Channel) => void; onTemplates: () => void; say: (m: string) => void }) {
+  const C = v2.colors;
+  const S = useWorkspaceShell();
+  const pcs = S.pcDevices().filter((d: any) => d.runnerKind !== 'cloud');
+  const [visible, setVisible] = useState(true);
+  const [avatar, setAvatar] = useState<string>(() => MASCOTS[Math.floor(Math.random() * MASCOTS.length)]);
+  const [pick, setPick] = useState(false);
+  const [name, setName] = useState(tpl ? t(tpl.name) : '');
+  const [purpose, setPurpose] = useState(tpl ? t(tpl.line) : '');
+  const [busy, setBusy] = useState(false);
+  const runs = useRunsOn({ deviceId: pcs.length ? Number(S.resolvedDeviceId() || pcs[0].id) : null, cwd: null, mode: 'default' });
+  const close = () => { setVisible(false); setTimeout(onClose, 220); };
   const save = async () => {
     if (!name.trim() || busy) return;
     setBusy(true);
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { return undefined; } })();
-    const input: api.BotInput = { name: name.trim(), deviceId, cwd: deviceId ? cwd : null, agentMode: mode, useWorktree: worktree, muted,
-      ...(ch ? { soul: soul.trim() || null, memory: memory.trim() || null } : { template: template || undefined, tz }) };
     try {
-      if (ch) { const r = await api.updateBot(ch.id, input); putChannel(r.channel); say(t('저장했어요')); close(); }
-      else { const r = await api.createBot(input); putChannel(r.channel); setVisible(false); setTimeout(() => onCreated(r.channel), 220); }
+      const r = await api.createBot({ name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: runs.cwd, agentMode: runs.mode, ...(tpl ? { template: tpl.id, tz } : {}) } as any);
+      putChannel(r.channel); setVisible(false); setTimeout(() => onCreated(r.channel), 220);
     } catch (e: any) { say(errText(e)); } finally { setBusy(false); }
   };
-  const remove = () => {
-    if (!ch) return;
-    showAppAlert({ title: t('이 봇을 지울까요?'), message: t('웹훅 URL 도 더 이상 받지 않아요. 대화·할 일·자동화도 함께 지워져요.'), buttons: [
-      { text: t('지우기'), style: 'destructive', onPress: () => { api.deleteChannel(ch.id).then(() => { dropChannel(ch.id); close(); }).catch((e) => say(errText(e))); } },
-      { text: t('취소'), style: 'cancel' }] });
-  };
-  const label = (s: string) => <Text style={{ marginTop: 16, marginBottom: 6, color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>{s}</Text>;
-  const option = (key: string, on: boolean, text: string, sub: string | null, icon: React.ReactNode, onPress: () => void) => (
-    <PressableRow key={key} onPress={onPress} selected={on} radius={v2.radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 10 }}>
-      {icon}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: on ? C.text : C.text2, fontSize: v2.font.size.body }}>{text}</Text>
-        {sub ? <Text numberOfLines={1} style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{sub}</Text> : null}
-      </View>
-      {on ? <Check size={15} color={C.text} weight="bold" /> : null}
-    </PressableRow>
-  );
   return (
-    <Sheet visible={visible} onClose={close} title={ch ? t('봇 설정') : t('새 봇')} maxHeightPct={0.92}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 8 }}>
-        {!ch ? <TemplatePicker value={template} onChange={(id, n) => { setTemplate(id); if (id && n && !name.trim()) setName(n); }} /> : null}
-        {label(t('이름'))}
-        <TextInput value={name} onChangeText={setName} placeholder={t('예: 쇼핑몰 장애봇')} placeholderTextColor={C.textDim} maxLength={60}
-          style={{ height: 44, paddingHorizontal: 12, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.borderControl, color: C.text, fontSize: v2.font.size.body, backgroundColor: C.base }} />
-        {label(t('봇이 일할 PC'))}
-        {pcs.length ? pcs.map((d) => option('d' + d.id, Number(d.id) === deviceId, d.name, d.online ? t('연결됨') : t('꺼져 있음'),
-          <Laptop size={17} color={C.text2} />, () => { setDeviceId(Number(d.id)); setCwd(null); }))
-          : <Text style={{ color: C.textDim, fontSize: v2.font.size.small }}>{t('연결된 PC 가 없어요. 알림만 받을 수 있어요')}</Text>}
-        {pcs.length ? option('none', deviceId == null, t('정하지 않음'), t('알림만 받기'), <BellSlash size={17} color={C.textDim} />, () => { setDeviceId(null); setCwd(null); }) : null}
-        {deviceId ? (
-          <>
-            {label(t('프로젝트 폴더'))}
-            {folders.length ? folders.map((f) => option('f' + f.cwd, f.cwd === cwd, f.name, f.cwd, <Folder size={17} color={C.text2} />, () => setCwd(f.cwd)))
-              : <Text style={{ color: C.textDim, fontSize: v2.font.size.small }}>{t('이 PC 에 워크스페이스가 없어요. 사이드바에서 먼저 추가하세요')}</Text>}
-            {label(t('봇의 권한'))}
-            <Seg<AgentMode> value={mode} onChange={setMode} options={MODE_OPTS.map((o) => ({ v: o.v, label: t(o.label) }))} />
-            <Text style={{ marginTop: 6, color: C.textDim, fontSize: v2.font.size.caption, lineHeight: 17 }}>
-              {mode === 'default' ? t('파일 수정·명령 실행마다 이 방에서 승인해요') : mode === 'acceptEdits' ? t('파일 수정은 바로 하고, 명령 실행은 승인해요') : t('고치기 전에 계획을 먼저 보여 줘요')}
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: C.text, fontSize: v2.font.size.body }}>{t('새 브랜치에서 작업')}</Text>
-                <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{t('지금 작업 중인 폴더를 건드리지 않아요(git 저장소만)')}</Text>
-              </View>
-              <Toggle value={worktree} onValueChange={setWorktree} accessibilityLabel={t('새 브랜치에서 작업')} />
-            </View>
-          </>
-        ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14 }}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: C.text, fontSize: v2.font.size.body }}>{t('푸시 끄기')}</Text>
-            <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{t('알림은 쌓이고 폰은 울리지 않아요')}</Text>
+    <Sheet visible={visible} onClose={close} title={t('새 봇')} maxHeightPct={0.94}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
+        <NameHead avatar={avatar} name={name} onName={setName} onPicture={() => setPick((x) => !x)} autoFocus={!tpl} />
+        {pick ? <PicturePicker value={avatar} onChange={(a) => { setAvatar(a); setPick(false); }} /> : null}
+        <TextInput value={purpose} onChangeText={setPurpose} multiline maxLength={300} placeholderTextColor={C.textDim}
+          placeholder={t('무슨 일을 맡길까요? 예: 결제 서버 오류가 오면 원인을 찾아 보고')}
+          style={{ minHeight: 60, padding: 12, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.borderControl, color: C.text, fontSize: v2.font.size.small, backgroundColor: C.base, textAlignVertical: 'top' }} />
+        {tpl ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <LayoutTemplate size={13} color={C.text3} strokeWidth={SW} />
+            <Text style={{ color: C.text2, fontSize: v2.font.size.caption }}>{t(tpl.name)}</Text>
+            {[...tpl.events, ...tpl.schedules].map((x) => (
+              <View key={x} style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: C.elevated2 }}><Text style={{ color: C.text3, fontSize: 11 }}>{t(x)}</Text></View>
+            ))}
           </View>
-          <Toggle value={muted} onValueChange={setMuted} accessibilityLabel={t('푸시 끄기')} />
+        ) : null}
+        {runs.node}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          {!tpl ? <Button label={t('템플릿')} variant="ghost" onPress={onTemplates} /> : null}
+          <View style={{ flex: 1 }} />
+          <Button label={t('만들기')} variant="primary" busy={busy} disabled={!name.trim()} onPress={save} />
         </View>
-        {ch ? <SoulMemoryBlock soul={soul} memory={memory} onSoul={setSoul} onMemory={setMemory} /> : null}
-        <Button label={ch ? t('저장') : t('만들기')} variant="primary" busy={busy} disabled={!name.trim()} onPress={save} style={{ marginTop: 20, alignSelf: 'stretch' }} />
-        {ch ? <Button label={t('봇 지우기')} variant="ghost" onPress={remove} style={{ marginTop: 6 }} /> : null}
       </ScrollView>
     </Sheet>
   );
 }
 
-// ── 연동 ─────────────────────────────────────────────────────────────────────
-function ConnectSheet({ ch, onClose, say }: { ch: Channel | null; onClose: () => void; say: (m: string) => void }) {
+function TemplatesSheet({ onClose, onPick }: { onClose: () => void; onPick: (tp: BotTemplate) => void }) {
   const C = v2.colors;
   const [visible, setVisible] = useState(true);
+  const [list, setList] = useState<BotTemplate[] | null>(null);
+  useEffect(() => { api.botTemplates().then((r) => setList(r.templates || [])).catch(() => setList([])); }, []);
+  const close = () => { setVisible(false); setTimeout(onClose, 220); };
+  return (
+    <Sheet visible={visible} onClose={close} title={t('템플릿')} maxHeightPct={0.9}>
+      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 8, paddingBottom: 8 }}>
+        {!list ? <View style={{ alignItems: 'center', padding: 20 }}><Spinner size={16} /></View> : null}
+        {(list || []).map((tp) => (
+          <PressableRow key={tp.id} onPress={() => { haptic.select(); setVisible(false); setTimeout(() => onPick(tp), 200); }} radius={v2.radius.md} minHeight={0}
+            style={{ padding: 13, gap: 4, borderWidth: 1, borderColor: C.border, backgroundColor: C.base }}>
+            <Text style={{ color: C.text, fontSize: v2.font.size.body, fontWeight: '600' }}>{t(tp.name)}</Text>
+            <Text style={{ color: C.text2, fontSize: v2.font.size.small, lineHeight: 19 }}>{t(tp.line)}</Text>
+            <Text style={{ color: C.text3, fontSize: v2.font.size.caption }}>{[...tp.events, ...tp.schedules].map((x) => t(x)).join(' · ') || t('직접 시킬 때만 일해요')}</Text>
+          </PressableRow>
+        ))}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
+function SettingsSheet({ ch, onClose, say, onPanel }: { ch: Channel | null; onClose: () => void; say: (m: string) => void; onPanel: (tab: PanelTab) => void }) {
+  const C = v2.colors;
+  const [visible, setVisible] = useState(true);
+  const [avatar, setAvatar] = useState<string>(ch?.avatar || MASCOTS[0]);
+  const [pick, setPick] = useState(false);
+  const [name, setName] = useState(ch?.name || '');
+  const [purpose, setPurpose] = useState(ch?.description || '');
+  const [worktree, setWorktree] = useState(!!ch?.useWorktree);
+  const [muted, setMuted] = useState(!!ch?.muted);
+  const [more, setMore] = useState(false);
+  const [soul, setSoul] = useState(ch?.soul || '');
+  const [memory, setMemory] = useState(ch?.memory || '');
   const [busy, setBusy] = useState(false);
+  const runs = useRunsOn({ deviceId: ch?.deviceId ?? null, cwd: ch?.cwd ?? null, mode: (ch?.agentMode as AgentMode) || 'default' });
   const close = () => { setVisible(false); setTimeout(onClose, 220); };
   if (!ch) return null;
-  const copy = (s: string, msg: string) => { Clipboard.setString(s); haptic.select(); say(msg); };
-  const curl = `curl -X POST "${ch.webhookUrl}" -H 'Content-Type: application/json' -d '{"title":"테스트","text":"CodingPT 알림 연결 확인","level":"info"}'`;
-  const rotate = () => {
-    showAppAlert({ title: t('웹훅 URL 을 새로 만들까요?'), message: t('지금 URL 을 쓰는 서비스는 더 이상 보낼 수 없어요. 새 URL 로 바꿔 넣어야 해요.'), buttons: [
-      { text: t('새로 만들기'), style: 'destructive', onPress: () => { api.rotateToken(ch.id).then((r) => { putChannel(r.channel); say(t('새 URL 을 만들었어요')); }).catch((e) => say(errText(e))); } },
+  const save = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.updateBot(ch.id, {
+        name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: runs.cwd, agentMode: runs.mode,
+        useWorktree: worktree, muted, soul: soul.trim() || null, memory: memory.trim() || null,
+      } as any);
+      putChannel(r.channel); say(t('저장했어요')); close();
+    } catch (e: any) { say(errText(e)); } finally { setBusy(false); }
+  };
+  const remove = () => {
+    showAppAlert({ title: t('이 봇을 지울까요?'), message: t('웹훅 URL 도 더 이상 받지 않아요. 대화·할 일·자동화도 함께 지워져요.'), buttons: [
+      { text: t('지우기'), style: 'destructive', onPress: () => { api.deleteChannel(ch.id).then(() => { dropChannel(ch.id); close(); }).catch((e) => say(errText(e))); } },
       { text: t('취소'), style: 'cancel' }] });
   };
-  const block = (title: string, sub: string, value: string, mono: boolean, onCopy: () => void) => (
-    <View style={{ marginTop: 14 }}>
-      <Text style={{ color: C.text, fontSize: v2.font.size.small, fontWeight: '600' }}>{title}</Text>
-      <Text style={{ marginTop: 2, color: C.textDim, fontSize: v2.font.size.caption, lineHeight: 17 }}>{sub}</Text>
-      <PressableRow onPress={onCopy} radius={v2.radius.md} minHeight={0}
-        style={{ marginTop: 7, flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderWidth: 1, borderColor: C.borderControl, backgroundColor: C.base }}>
-        <Text numberOfLines={mono ? 3 : 6} style={{ flex: 1, color: C.text2, fontSize: v2.font.size.caption, lineHeight: 17, fontFamily: mono ? v2.font.mono : v2.font.sans }}>{value}</Text>
-        <Copy size={15} color={C.text2} />
-      </PressableRow>
+  const toggleRow = (label: string, sub: string, value: boolean, on: (v: boolean) => void) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: C.text, fontSize: v2.font.size.small }}>{label}</Text>
+        <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{sub}</Text>
+      </View>
+      <Toggle value={value} onValueChange={on} accessibilityLabel={label} />
     </View>
   );
+  const link = (label: string, Ic: React.ComponentType<any>, onPress: () => void) => (
+    <PressableRow onPress={onPress} radius={v2.radius.md} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: C.border }}>
+      <Ic size={15} color={C.text2} strokeWidth={SW} />
+      <Text style={{ flex: 1, color: C.text, fontSize: v2.font.size.small }}>{label}</Text>
+      <ChevronRight size={14} color={C.text3} strokeWidth={SW} />
+    </PressableRow>
+  );
   return (
-    <Sheet visible={visible} onClose={close} title={t('연결')} maxHeightPct={0.92}>
-      <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingBottom: 8 }}>
-        <Text style={{ color: C.text2, fontSize: v2.font.size.small, lineHeight: 20 }}>
-          {t('이 URL 로 POST 하면 봇에게 알림이 와요. 무엇을 언제 보낼지는 서비스 쪽에서 정해요.')}
-        </Text>
-        {block(t('에이전트에게 맡기기(추천)'), t('그 프로젝트를 작업하는 AI 에게 이 안내를 붙여 넣으면 문서를 읽고 알아서 연결해요'),
-          agentGuideText(ch), false, () => copy(agentGuideText(ch), t('안내문을 복사했어요')))}
-        {block(t('웹훅 URL'), t('비밀값이에요. 서버 환경변수(CODINGPT_WEBHOOK_URL)에만 넣으세요'), ch.webhookUrl, true, () => copy(ch.webhookUrl, t('URL 을 복사했어요')))}
-        {block(t('바로 보내 보기(curl)'), t('터미널에 붙여 넣으면 테스트 알림이 와요'), curl, true, () => copy(curl, t('명령을 복사했어요')))}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
-          <Button label={t('테스트 알림 보내기')} variant="secondary" busy={busy} stretch onPress={async () => {
-            setBusy(true);
-            try { await api.sendTest(ch.id); say(t('테스트 알림을 보냈어요')); } catch (e: any) { say(errText(e)); } finally { setBusy(false); }
-          }} />
-          <Button label={t('문서')} variant="ghost" onPress={() => Linking.openURL(docsUrlOf(ch.webhookUrl)).catch(() => {})} />
+    <Sheet visible={visible} onClose={close} title={t('봇 설정')} maxHeightPct={0.94}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
+        <NameHead avatar={avatar} name={name} onName={setName} onPicture={() => setPick((x) => !x)} />
+        {pick ? <PicturePicker value={avatar} onChange={(a) => { setAvatar(a); setPick(false); }} /> : null}
+        <TextInput value={purpose} onChangeText={setPurpose} multiline maxLength={300} placeholder={t('무슨 일을 맡길까요?')} placeholderTextColor={C.textDim}
+          style={{ minHeight: 56, padding: 12, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.borderControl, color: C.text, fontSize: v2.font.size.small, backgroundColor: C.base, textAlignVertical: 'top' }} />
+        {runs.node}
+        {toggleRow(t('새 브랜치에서 작업'), t('지금 작업 중인 폴더를 건드리지 않아요(git 저장소만)'), worktree, setWorktree)}
+        {toggleRow(t('푸시 끄기'), t('알림은 쌓이고 폰은 울리지 않아요'), muted, setMuted)}
+        <View style={{ gap: 6 }}>
+          {link(t('자동화'), CalendarClock, () => onPanel('auto'))}
+          {link(t('연결 — 웹훅·MCP'), Plug, () => onPanel('connect'))}
         </View>
-        <Button label={t('URL 새로 만들기')} variant="ghost" onPress={rotate} style={{ marginTop: 4 }} />
-        <SignedWebhooksBlock ch={ch} say={say} />
-        <McpBlock ch={ch} say={say} />
+        <PressableRow onPress={() => setMore((x) => !x)} minHeight={32} radius={v2.radius.sm} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {more ? <ChevronDown size={14} color={C.text3} strokeWidth={SW} /> : <ChevronRight size={14} color={C.text3} strokeWidth={SW} />}
+          <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{t('성격·기억')}</Text>
+        </PressableRow>
+        {more ? <SoulMemoryBlock soul={soul} memory={memory} onSoul={setSoul} onMemory={setMemory} /> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          <Button label={t('봇 지우기')} variant="ghost" onPress={remove} />
+          <View style={{ flex: 1 }} />
+          <Button label={t('저장')} variant="primary" busy={busy} disabled={!name.trim()} onPress={save} />
+        </View>
       </ScrollView>
     </Sheet>
   );
