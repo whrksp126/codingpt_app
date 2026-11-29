@@ -14,7 +14,7 @@ import {
   CircleCheck, CircleDashed, LoaderCircle, Monitor, ExternalLink, Pencil, User, Bot,
 } from 'lucide-react-native';
 import { v2 } from '../../theme/v2Tokens';
-import { PressableRow, IconButton, Button, Sheet, PressableScale, Toggle } from '../../components/ui';
+import { PressableRow, IconButton, Button, PressableScale, Toggle } from '../../components/ui';
 import { showAppAlert } from '../../components/AppAlert';
 import { haptic } from '../../animations/haptics';
 import * as i18n from '../../i18n/index.ts';
@@ -32,14 +32,20 @@ const SECTIONS: [ItemStatus, string][] = [['in_progress', '진행 중'], ['waiti
 const DAY_TEXT = ['일', '월', '화', '수', '목', '금', '토'];
 const PROVIDERS = [{ v: '', label: '전부' }, { v: 'github', label: 'GitHub' }, { v: 'linear', label: 'Linear' }, { v: 'sentry', label: 'Sentry' }, { v: 'vercel', label: 'Vercel' }];
 const MIN_LEVELS: { v: ChannelLevel; label: string }[] = [{ v: 'info', label: '전부' }, { v: 'warning', label: '경고 이상' }, { v: 'error', label: '오류 이상' }, { v: 'critical', label: '긴급만' }];
-export const MODE_OPTS = [{ v: 'default', label: '매번 승인' }, { v: 'acceptEdits', label: '수정은 자동' }, { v: 'plan', label: '계획만' }];
+export const MODE_OPTS = [
+  { v: 'default', label: '매번 승인', sub: '파일 수정·명령 실행마다 물어봐요' },
+  { v: 'acceptEdits', label: '수정은 자동', sub: '파일 수정은 바로, 명령 실행은 물어봐요' },
+  { v: 'auto', label: '자동', sub: '알아서 진행하고 위험해 보이는 일만 막거나 물어봐요' },
+  { v: 'bypassPermissions', label: '전부 자동', sub: '아무것도 묻지 않고 모두 실행해요 — 믿는 일에만' },
+  { v: 'plan', label: '계획만', sub: '고치지 않고 계획만 세워요' },
+];
 const ERR: Record<string, string> = {
   DAEMON_OFFLINE: 'PC 가 꺼져 있거나 CodingPT 가 연결되어 있지 않아요', NO_WORKSPACE: '봇이 일할 PC·폴더를 먼저 정하세요',
   AGENT_UNAVAILABLE: '이 PC 에서 claude 를 찾지 못했어요', TIMEOUT: 'PC 응답이 늦어요. 잠시 뒤 다시 해 보세요',
   LOGIN_NOT_FOUND: '로그인이 만료됐어요. 다시 시작하세요', BAD_REQUEST: '입력을 확인해 주세요',
   DEVICE_NOT_FOUND: '연결이 끊긴 PC 예요. 봇이 일할 PC 를 다시 고르세요',
 };
-export const errText = (e: any) => t(ERR[String(e?.code || '')] || (e?.message && /[가-힣]/.test(e.message) ? e.message : '문제가 생겼어요. 다시 시도해 주세요'));
+export const errText = (e: any) => t((e?.code !== 'BAD_REQUEST' && ERR[String(e?.code || '')]) || (e?.message && /[가-힣]/.test(e.message) ? e.message : ERR[String(e?.code || '')] || '문제가 생겼어요. 다시 시도해 주세요'));
 
 export function clockText(iso: string | null | undefined): string {
   if (!iso) return '';
@@ -363,8 +369,8 @@ export function AutomationsPane({ ch, say }: { ch: Channel; say: (m: string) => 
     haptic.select();
     try { await api.runAutomation(ch.id, a.id); say(t('봇에게 맡겼어요')); } catch (e: any) { say(errText(e)); }
   };
+  if (edit) return <AutomationEditor ch={ch} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} say={say} />;
   return (
-    <>
       <ScrollView contentContainerStyle={{ padding: 14, gap: 8 }}>
         <Text style={{ color: C.text3, fontSize: v2.font.size.caption, lineHeight: 17, marginBottom: 2 }}>{t('알림이 오면 할 일을 만들고 바로 착수하거나, 정해진 요일·시각에 일을 시켜요.')}</Text>
         {!ch.deviceId || !ch.cwd ? <Text style={{ color: C.warn, fontSize: v2.font.size.small }}>{t('봇이 일할 PC·폴더를 정해야 자동화가 돌아가요')}</Text> : null}
@@ -387,14 +393,11 @@ export function AutomationsPane({ ch, say }: { ch: Channel; say: (m: string) => 
           <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{t('자동화 추가')}</Text>
         </PressableScale>
       </ScrollView>
-      {edit ? <AutomationSheet ch={ch} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} say={say} /> : null}
-    </>
   );
 }
 
-function AutomationSheet({ ch, a, onClose, say }: { ch: Channel; a: BotAutomation | null; onClose: () => void; say: (m: string) => void }) {
+function AutomationEditor({ ch, a, onClose, say }: { ch: Channel; a: BotAutomation | null; onClose: () => void; say: (m: string) => void }) {
   const C = v2.colors;
-  const [visible, setVisible] = useState(true);
   const [kind, setKind] = useState<'event' | 'schedule'>(a?.kind || 'event');
   const [name, setName] = useState(a?.name || '');
   const [prompt, setPrompt] = useState(a?.prompt || '');
@@ -403,7 +406,7 @@ function AutomationSheet({ ch, a, onClose, say }: { ch: Channel; a: BotAutomatio
   const [days, setDays] = useState<number[]>(a?.schedule?.days || [1, 2, 3, 4, 5]);
   const [time, setTime] = useState(a?.schedule?.time || '09:00');
   const [busy, setBusy] = useState(false);
-  const close = () => { setVisible(false); setTimeout(onClose, 220); };
+  const close = onClose;
   const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Seoul'; } catch (_) { return 'Asia/Seoul'; } })();
   const timeOk = /^([01]?\d|2[0-3]):[0-5]\d$/.test(time);
   const save = async () => {
@@ -425,8 +428,11 @@ function AutomationSheet({ ch, a, onClose, say }: { ch: Channel; a: BotAutomatio
   };
   const input = { borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.borderControl, color: C.text, fontSize: v2.font.size.body, backgroundColor: C.base, paddingHorizontal: 12 } as const;
   return (
-    <Sheet visible={visible} onClose={close} title={a ? t('자동화 고치기') : t('자동화 추가')} maxHeightPct={0.92}>
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10, paddingBottom: 8 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 10, padding: 14 }}>
+        <PressableRow onPress={close} minHeight={28} radius={v2.radius.sm} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 4 }}>
+          <ArrowLeft size={14} color={C.text3} strokeWidth={SW} />
+          <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{a ? t('자동화 고치기') : t('자동화 추가')}</Text>
+        </PressableRow>
         {!a ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {([['event', t('알림이 오면'), Zap], ['schedule', t('정해진 시각에'), CalendarClock]] as const).map(([k, l, Ic]) => (
@@ -474,7 +480,6 @@ function AutomationSheet({ ch, a, onClose, say }: { ch: Channel; a: BotAutomatio
           <Button label={t('저장')} variant="primary" busy={busy} disabled={kind === 'schedule' && (!timeOk || !days.length)} onPress={save} />
         </View>
       </ScrollView>
-    </Sheet>
   );
 }
 
@@ -495,6 +500,11 @@ export function agentGuideText(ch: Pick<Channel, 'webhookUrl' | 'name'>): string
 export function ConnectPane({ ch, say }: { ch: Channel; say: (m: string) => void }) {
   const C = v2.colors;
   const [busy, setBusy] = useState(false);
+  const [own, setOwn] = useState('');
+  const saveOwn = async () => {
+    setBusy(true);
+    try { const r = await api.updateBot(ch.id, { webhookSecret: own.trim() }); putChannel(r.channel); setOwn(''); say(t('저장했어요')); } catch (e: any) { say(errText(e)); } finally { setBusy(false); }
+  };
   const copy = (s: string, msg?: string) => { Clipboard.setString(s); haptic.select(); say(msg || t('복사했어요')); };
   const setSecret = async (v: boolean) => {
     setBusy(true);
@@ -536,6 +546,13 @@ export function ConnectPane({ ch, say }: { ch: Channel; say: (m: string) => void
         <Toggle value={!!ch.webhookSecret} disabled={busy} onValueChange={setSecret} accessibilityLabel={t('서명 검증')} />
       </View>
       {ch.webhookSecret ? copyBox(t('서명 비밀값(서비스의 Secret 칸에)'), ch.webhookSecret) : null}
+      {ch.webhookSecret ? (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TextInput value={own} onChangeText={setOwn} placeholder={t('서비스가 정한 비밀값 넣기(Linear·Sentry·Vercel)')} placeholderTextColor={C.textDim} autoCapitalize="none" autoCorrect={false}
+            style={{ flex: 1, height: 38, paddingHorizontal: 10, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.borderControl, color: C.text, fontSize: v2.font.size.small, backgroundColor: C.base }} />
+          <Button size="sm" variant="secondary" label={t('바꾸기')} disabled={!own.trim() || busy} onPress={saveOwn} />
+        </View>
+      ) : null}
       <Button size="sm" variant="ghost" label={t('URL 새로 만들기')} onPress={rotate} style={{ alignSelf: 'flex-start' }} />
       <McpBlock ch={ch} say={say} />
     </ScrollView>
@@ -557,7 +574,8 @@ export function McpBlock({ ch, say }: { ch: Channel; say: (m: string) => void })
     try { const r = await api.mcpRpc<{ servers: McpServer[] }>(host, 'mcp.list'); setServers(r.servers || []); } catch (e: any) { say(errText(e)); } finally { setLoading(false); }
   }, [host, say]);
   useEffect(() => { api.botTemplates().then((r) => setCatalog(r.mcp || [])).catch(() => {}); }, []);
-  if (!host) return null;
+  useEffect(() => { void refresh(); }, [refresh]);
+  if (!host) return <Text style={{ color: C.text3, fontSize: v2.font.size.caption, lineHeight: 17 }}>{t('MCP 를 붙이려면 먼저 실행 위치(PC)를 정하고 저장하세요')}</Text>;
   const find = (c: McpCatalogEntry) => (servers || []).find((s) => s.name === c.id || (s.url && s.url.replace(/\/+$/, '') === c.url.replace(/\/+$/, '')));
   const add = async (c: McpCatalogEntry) => {
     setBusy(c.id);
@@ -588,7 +606,7 @@ export function McpBlock({ ch, say }: { ch: Channel; say: (m: string) => void })
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Plug size={13} color={C.text3} strokeWidth={SW} />
         <Text style={{ flex: 1, color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>{t('행동 — 공식 MCP')}</Text>
-        <Button size="sm" variant="ghost" label={servers ? t('다시 확인') : t('PC 에서 확인')} busy={loading} onPress={refresh} />
+        <Button size="sm" variant="ghost" label={t('다시 확인')} busy={loading} onPress={refresh} />
       </View>
       <Text style={{ color: C.text3, fontSize: v2.font.size.caption, lineHeight: 17 }}>{t('각 서비스가 운영하는 MCP 서버를 봇의 PC 에 있는 claude 에 붙여요. 로그인 정보는 그 PC 에만 남아요.')}</Text>
       {login ? (

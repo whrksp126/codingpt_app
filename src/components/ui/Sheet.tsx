@@ -8,8 +8,8 @@
 //  · Modal 은 독립 네이티브 레이어 — `<KeyAssistOverlay inModal />` 를 자동 마운트한다.
 //  · 닫힘 애니메이션까지 재생한 뒤 언마운트 — 부모는 visible 만 토글하면 된다.
 //  색은 렌더 시점 조회(테마 전환). StyleSheet.create 에 색을 굳히지 않는다.
-import React, { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleProp, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, LayoutChangeEvent, Modal, Platform, Pressable, StyleProp, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -59,6 +59,25 @@ export default function Sheet({
   const ty = useSharedValue(hidden);
   const scrim = useSharedValue(0);
   const startY = useSharedValue(0);
+  // ★ Android 키보드(2026-11-30 "키보드를 숨기면 시트가 계속 깜빡임"): KeyboardAvoidingView 'height' 는 자기 높이를 바꾸고
+  //  그 높이 변화(onLayout)를 다시 입력으로 쓴다 — 창도 adjustResize 로 같이 줄어드는 기기에선 둘이 서로를 되돌리며 떤다.
+  //  → 키보드 이벤트로 여백 하나만 정하고, 창이 스스로 줄어든 만큼은 뺀다. 여백은 루트 높이를 바꾸지 않으므로 되먹임이 없다.
+  const [kbH, setKbH] = useState(0);
+  const [rootH, setRootH] = useState(0);
+  const fullH = useRef({ w: 0, h: 0 });
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !mounted) return undefined;
+    const a = Keyboard.addListener('keyboardDidShow', (e) => setKbH(e.endCoordinates.height));
+    const b = Keyboard.addListener('keyboardDidHide', () => setKbH(0));
+    return () => { a.remove(); b.remove(); setKbH(0); };
+  }, [mounted]);
+  const onRootLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (fullH.current.w !== width) fullH.current = { w: width, h: height };   // 회전
+    else if (height > fullH.current.h) fullH.current.h = height;
+    setRootH(height);
+  };
+  const kbPad = kbH ? Math.max(0, kbH - Math.max(0, fullH.current.h - rootH)) : 0;
 
   const finishClose = () => { setMounted(false); onClosed?.(); };
 
@@ -116,7 +135,7 @@ export default function Sheet({
       supportedOrientations={MODAL_ORIENTATIONS}
       onRequestClose={dismissable ? onClose : () => {}}
     >
-      <GestureHandlerRootView style={{ flex: 1 }}>
+      <GestureHandlerRootView style={{ flex: 1 }} onLayout={onRootLayout}>
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.scrim }, scrimStyle]}>
           <Pressable
             style={{ flex: 1 }}
@@ -126,8 +145,9 @@ export default function Sheet({
           />
         </Animated.View>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{ flex: 1, justifyContent: 'flex-end' }}
+          behavior="padding"
+          enabled={Platform.OS === 'ios'}
+          style={{ flex: 1, justifyContent: 'flex-end', ...(Platform.OS === 'android' ? { paddingBottom: kbPad } : null) }}
           pointerEvents="box-none"
         >
           <Animated.View

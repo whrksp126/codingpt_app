@@ -10,7 +10,7 @@ import ReAnimated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PanelLeft, Plus, ChevronLeft, Ellipsis, ArrowUp, X, ExternalLink, Reply, Check, Monitor, MessageSquare, Square,
-  BellRing, CalendarClock, Zap, CircleCheck, ChevronRight, ChevronDown, LayoutTemplate, ListTodo, House, Plug, Pencil,
+  BellRing, CalendarClock, Zap, CircleCheck, ChevronRight, LayoutTemplate, ListTodo, House, Plug, Pencil,
 } from 'lucide-react-native';
 import { v2 } from '../../theme/v2Tokens';
 import { PressableRow, IconButton, Button, Sheet, PressableScale, Toggle } from '../../components/ui';
@@ -29,6 +29,7 @@ import {
 } from './channelStore';
 import { BotAvatar, BotHome, AutomationsPane, ConnectPane, SoulMemoryBlock, SelectRow, Spinner, MODE_OPTS, errText, clockText, runsOnText, type Badge } from './BotPanes';
 import { MASCOTS } from './mascots';
+import { cwdToWire, sameCwd } from './cwd';
 
 const t = i18n.t;
 const SW = 1.8;
@@ -153,8 +154,7 @@ export default function ChannelsHost() {
         onCreated={(ch) => { setCreate(null); selectChannel(ch.id); }} /> : null}
       {templates ? <TemplatesSheet onClose={() => setTemplates(false)} onPick={(tp) => { setTemplates(false); setTimeout(() => setCreate({ tpl: tp }), 240); }} /> : null}
       {settings != null ? (
-        <SettingsSheet ch={st.channels.find((c) => c.id === settings) || null} onClose={() => setSettings(null)} say={say}
-          onPanel={(tab) => { setSettings(null); setTimeout(() => setPanel({ tab }), 240); }} />
+        <SettingsSheet ch={st.channels.find((c) => c.id === settings) || null} onClose={() => setSettings(null)} say={say} />
       ) : null}
       {toast ? (
         <ReAnimated.View entering={FadeIn.duration(150)} pointerEvents="none"
@@ -240,7 +240,6 @@ function BotRoom({ ch, say, onSetup, onItem, bottomInset }: { ch: Channel; say: 
   const [refs, setRefs] = useState<number[]>([]);
   const [sending, setSending] = useState(false);
   const [kb, setKb] = useState(false);
-  const [openEv, setOpenEv] = useState<Set<number>>(new Set());
   const scrollRef = useRef<ScrollView>(null);
   const inputRef = useRef<TextInput>(null);
   const atBottom = useRef(true);
@@ -286,8 +285,8 @@ function BotRoom({ ch, say, onSetup, onItem, bottomInset }: { ch: Channel; say: 
 
   const openThread = useCallback(() => {
     if (!ch.threadId) return;
-    const w = S.workspaces.find((x: any) => String(x.hostDeviceId) === String(ch.deviceId) && x.localPath === ch.cwd)
-      || S.workspaces.find((x: any) => x.localPath === ch.cwd);
+    const w = S.workspaces.find((x: any) => String(x.hostDeviceId) === String(ch.deviceId) && sameCwd(x.localPath, ch.cwd))
+      || S.workspaces.find((x: any) => sameCwd(x.localPath, ch.cwd));
     if (!w) { say(t('이 폴더가 워크스페이스에 없어요. PC 에서 대화 탭을 열어 보세요')); return; }
     closeChannels();
     if (S.activeWsId !== w.id) S.setActive(w.id);
@@ -303,8 +302,6 @@ function BotRoom({ ch, say, onSetup, onItem, bottomInset }: { ch: Channel; say: 
       putMessage({ ...m, meta: { ...m.meta, request: { ...req, status: answers ? 'answered' : (decision === 'allow' ? 'allowed' : 'denied') } } });
     } catch (e: any) { say(errText(e)); }
   }, [ch.id, say]);
-
-  const toggleEv = (id: number) => setOpenEv((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 52 : 0}>
@@ -325,12 +322,14 @@ function BotRoom({ ch, say, onSetup, onItem, bottomInset }: { ch: Channel; say: 
             <Text style={{ color: C.text3, fontSize: v2.font.size.small, textAlign: 'center', maxWidth: 300 }}>{ch.description || t('무엇이든 맡겨 보세요')}</Text>
           </View>
         ) : null}
-        {(msgs || []).map((m) => (
+        {(msgs || []).map((m, i, all) => (
           <ReAnimated.View key={m.id} entering={FadeInDown.duration(160)}>
-            {m.role === 'event' ? <EventLine m={m} open={openEv.has(m.id)} picked={refs.includes(m.id)} onToggle={() => toggleEv(m.id)} onAsk={() => askBot(m)} />
+            {i === 0 || dayOf(all[i - 1].createdAt) !== dayOf(m.createdAt) ? <DayDivider iso={m.createdAt} /> : null}
+            {m.role === 'event' ? <EventBlock m={m} ch={ch} head={i === 0 || all[i - 1].role !== 'event' || dayOf(all[i - 1].createdAt) !== dayOf(m.createdAt)} picked={refs.includes(m.id)} onAsk={() => askBot(m)} />
+              : m.meta?.event === 'created' ? <Line icon={<BotAvatar avatar={ch.avatar} size={16} />} text={t('봇을 만들었어요')} at={m.createdAt} muted />
               : m.role === 'user' ? (m.meta?.auto ? <AutoLine m={m} onItem={onItem} /> : <UserBubble m={m} />)
               : m.role === 'agent' ? (m.meta?.quiet ? <Line icon={<CircleCheck size={15} color={C.text3} strokeWidth={SW} />} text={m.body || t('확인함')} at={m.createdAt} muted />
-                : <AgentBlock m={m} itemTitle={itemTitle} onItem={onItem} onThread={ch.threadId === m.threadId ? openThread : undefined} />)
+                : <AgentBlock m={m} ch={ch} itemTitle={itemTitle} onItem={onItem} onThread={ch.threadId === m.threadId ? openThread : undefined} />)
               : m.meta?.event === 'request' ? <RequestCard m={m} onRespond={respond} onOpenThread={openThread} />
               : <Line icon={<View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: m.level === 'error' ? C.error : C.borderControl }} />} text={m.body ? t(m.body) : ''} at={m.createdAt} muted err={m.level === 'error'} />}
           </ReAnimated.View>
@@ -402,49 +401,60 @@ function Line({ icon, text, at, muted, err, children }: { icon: React.ReactNode;
   );
 }
 
-function EventLine({ m, open, picked, onToggle, onAsk }: { m: ChannelMessage; open: boolean; picked: boolean; onToggle: () => void; onAsk: () => void }) {
+/** 봇이 받은 알림 — 접지 않는다(눌러야 보이고 나갔다 오면 다시 접히던 것, 2026-11-30 지적). 봇이 전하는 말 한 덩어리로 그린다. */
+function EventBlock({ m, ch, head, picked, onAsk }: { m: ChannelMessage; ch: Channel; head: boolean; picked: boolean; onAsk: () => void }) {
   const C = v2.colors;
   const col = levelColor(m.level);
   return (
-    <View>
-      <PressableRow onPress={onToggle} minHeight={0} radius={v2.radius.sm} style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-        <View style={{ width: 16, height: 20, alignItems: 'center', justifyContent: 'center' }}><BellRing size={15} color={C.text3} strokeWidth={SW} /></View>
-        {col ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: col }} /> : null}
-        <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text3, fontSize: v2.font.size.small }}>{m.source || t('웹훅')}</Text>
-        <Text style={{ color: C.textDim, fontSize: v2.font.size.small }}>·</Text>
-        <Text numberOfLines={1} style={{ flex: 1, color: picked ? C.text : C.text2, fontSize: v2.font.size.small, fontWeight: picked ? '600' : '400' }}>{m.title || (m.body || '').split('\n')[0] || t('알림')}</Text>
-        {m.repeatCount > 1 ? <Text style={{ color: C.text3, fontSize: 11 }}>×{m.repeatCount}</Text> : null}
-        <Text style={{ color: C.textDim, fontSize: 11 }}>{clockText(m.updatedAt || m.createdAt)}</Text>
-        {open ? <ChevronDown size={13} color={C.textDim} strokeWidth={SW} /> : <ChevronRight size={13} color={C.textDim} strokeWidth={SW} />}
-      </PressableRow>
-      {open ? (
-        <ReAnimated.View entering={FadeIn.duration(140)} style={{ marginLeft: 25, marginTop: 6, padding: 11, gap: 8, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.elevated }}>
-          {m.body ? <Text selectable style={{ color: C.text2, fontSize: v2.font.size.caption, lineHeight: 17, fontFamily: /\n\s+at |Error|Exception|Traceback/.test(m.body) ? v2.font.mono : v2.font.sans }}>{m.body}</Text> : null}
-          {m.fields?.length ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {m.fields.map((f, i) => (
-                <View key={i} style={{ borderRadius: 5, backgroundColor: C.elevated2, paddingHorizontal: 7, paddingVertical: 3, maxWidth: '100%' }}>
-                  <Text numberOfLines={2} style={{ fontSize: v2.font.size.caption }}><Text style={{ color: C.textDim }}>{f.label} </Text><Text style={{ color: C.text2 }}>{f.value}</Text></Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-          <View style={{ flexDirection: 'row', gap: 6 }}>
-            <PressableScale onPress={onAsk} scaleTo={0.96} accessibilityRole="button"
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: v2.radius.sm, backgroundColor: picked ? C.selected : C.elevated2 }}>
-              {picked ? <Check size={13} color={C.text} strokeWidth={2.2} /> : <Reply size={13} color={C.text} strokeWidth={SW} />}
-              <Text style={{ color: C.text, fontSize: v2.font.size.small }}>{picked ? t('지시에 붙임') : t('봇에게 맡기기')}</Text>
-            </PressableScale>
-            {m.url ? (
-              <PressableScale onPress={() => Linking.openURL(m.url as string).catch(() => {})} scaleTo={0.96} accessibilityRole="link"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 10, borderRadius: v2.radius.sm, borderWidth: 1, borderColor: C.borderControl }}>
-                <ExternalLink size={13} color={C.text2} strokeWidth={SW} />
-                <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{t('열기')}</Text>
-              </PressableScale>
-            ) : null}
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ width: 30 }}>{head ? <BotAvatar avatar={ch.avatar} size={30} /> : null}</View>
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        {head ? <Text style={{ color: C.text, fontSize: v2.font.size.small, fontWeight: '600' }}>{ch.name}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {col ? <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: col }} /> : <BellRing size={12} color={C.text3} strokeWidth={SW} />}
+          <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text3, fontSize: v2.font.size.caption }}>{m.source || t('웹훅')}</Text>
+          {m.repeatCount > 1 ? <Text style={{ color: C.text3, fontSize: 11 }}>×{m.repeatCount}</Text> : null}
+          <Text style={{ color: C.textDim, fontSize: 11 }}>{clockText(m.updatedAt || m.createdAt)}</Text>
+        </View>
+        {m.title ? <Text selectable style={{ color: C.text, fontSize: v2.font.size.body, fontWeight: '600', lineHeight: 21 }}>{m.title}</Text> : null}
+        {m.body ? <Text selectable style={{ color: C.text2, fontSize: v2.font.size.small, lineHeight: 20, fontFamily: /\n\s+at |Error|Exception|Traceback/.test(m.body) ? v2.font.mono : v2.font.sans }}>{m.body}</Text> : null}
+        {m.fields?.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+            {m.fields.map((f, i) => (
+              <View key={i} style={{ borderRadius: 5, backgroundColor: C.elevated2, paddingHorizontal: 7, paddingVertical: 3, maxWidth: '100%' }}>
+                <Text style={{ fontSize: v2.font.size.caption }}><Text style={{ color: C.textDim }}>{f.label} </Text><Text style={{ color: C.text2 }}>{f.value}</Text></Text>
+              </View>
+            ))}
           </View>
-        </ReAnimated.View>
-      ) : null}
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}>
+          <PressableScale onPress={onAsk} scaleTo={0.96} accessibilityRole="button"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: C.borderControl, backgroundColor: picked ? C.selected : 'transparent' }}>
+            {picked ? <Check size={13} color={C.text} strokeWidth={2.2} /> : <Reply size={13} color={C.text2} strokeWidth={SW} />}
+            <Text style={{ color: picked ? C.text : C.text2, fontSize: v2.font.size.small }}>{picked ? t('지시에 붙임') : t('이 일 맡기기')}</Text>
+          </PressableScale>
+          {m.url ? (
+            <PressableScale onPress={() => Linking.openURL(m.url as string).catch(() => {})} scaleTo={0.96} accessibilityRole="link"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 30, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: C.borderControl }}>
+              <ExternalLink size={13} color={C.text2} strokeWidth={SW} />
+              <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{t('열기')}</Text>
+            </PressableScale>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+function dayOf(iso: string): string { const d = new Date(iso); return isNaN(d.getTime()) ? '' : d.toDateString(); }
+function DayDivider({ iso }: { iso: string }) {
+  const C = v2.colors;
+  const d = new Date(iso);
+  const label = d.toDateString() === new Date().toDateString() ? t('오늘') : `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
+      <Text style={{ color: C.textDim, fontSize: 11 }}>{label}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: C.border }} />
     </View>
   );
 }
@@ -492,12 +502,18 @@ function UserBubble({ m }: { m: ChannelMessage }) {
   );
 }
 
-function AgentBlock({ m, itemTitle, onItem, onThread }: { m: ChannelMessage; itemTitle: (n: number) => string; onItem: (n: number) => void; onThread?: () => void }) {
+function AgentBlock({ m, ch, itemTitle, onItem, onThread }: { m: ChannelMessage; ch: Channel; itemTitle: (n: number) => string; onItem: (n: number) => void; onThread?: () => void }) {
   const C = v2.colors;
   const tools = m.meta?.tools || 0;
   const items: number[] = m.meta?.items || [];
   return (
-    <View style={{ gap: 6, paddingLeft: m.level === 'error' ? 10 : 0, borderLeftWidth: m.level === 'error' ? 2 : 0, borderLeftColor: C.error }}>
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <BotAvatar avatar={ch.avatar} size={30} />
+      <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Text style={{ color: m.level === 'error' ? C.error : C.text, fontSize: v2.font.size.small, fontWeight: '600' }}>{ch.name}</Text>
+        <Text style={{ color: C.textDim, fontSize: 11 }}>{clockText(m.createdAt)}</Text>
+      </View>
       {tools ? (
         <PressableRow onPress={onThread} disabled={!onThread} minHeight={0} radius={v2.radius.sm} style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 3 }}>
           <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{t('도구 {n}번 사용', { n: tools })}</Text>
@@ -511,6 +527,7 @@ function AgentBlock({ m, itemTitle, onItem, onThread }: { m: ChannelMessage; ite
           <ItemChip n={n} title={itemTitle(n)} onPress={() => onItem(n)} />
         </Line>
       ))}
+      </View>
     </View>
   );
 }
@@ -618,11 +635,15 @@ function useRunsOn(init: { deviceId: number | null; cwd: string | null; mode: Ag
   const [cwd, setCwd] = useState<string | null>(init.cwd);
   const [mode, setMode] = useState<AgentMode>(init.mode);
   const folders = useMemo(() => (deviceId ? S.workspacesForDevice(String(deviceId)) : [])
-    .filter((w: any) => w.localPath && !/\/\.codingpt\//.test(w.localPath))
+    .filter((w: any) => w.localPath && !/(^|\/)\.codingpt\//.test(w.localPath))
     .map((w: any) => ({ cwd: String(w.localPath), name: S.wsDisplayName(w) as string }))
     .filter((x: any, i: number, a: any[]) => a.findIndex((y) => y.cwd === x.cwd) === i), [S, deviceId]);
   //  새로 고른 PC 면 첫 폴더를 미리 고른다(기존 봇의 폴더는 그대로 둔다)
   useEffect(() => { if (deviceId && !cwd && folders.length) setCwd(folders[0].cwd); }, [folders]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = cwd ? (folders.find((f: any) => sameCwd(f.cwd, cwd))?.cwd ?? cwd) : null;
+  const folderOpts: { v: string | null; label: string; sub?: string }[] = folders.map((f: any) => ({ v: f.cwd, label: f.name, sub: f.cwd }));
+  if (cur && !folderOpts.some((o) => o.v === cur)) folderOpts.unshift({ v: cur, label: cur.split('/').pop() || cur, sub: cur });
+  if (!folderOpts.length) folderOpts.push({ v: null, label: t('워크스페이스가 없어요') });
   const stale = deviceId != null && !pcs.some((d: any) => Number(d.id) === deviceId);
   const C = v2.colors;
   const node = (
@@ -631,12 +652,11 @@ function useRunsOn(init: { deviceId: number | null; cwd: string | null; mode: Ag
       <SelectRow<number | null> label={t('PC')} value={deviceId} onChange={(v) => { setDeviceId(v); setCwd(null); }}
         options={[{ v: null, label: t('정하지 않음 — 알림만 받기') }, ...(stale ? [{ v: deviceId, label: t('연결이 끊긴 PC') }] : []),
           ...pcs.map((d: any) => ({ v: Number(d.id), label: String(d.name), sub: d.online ? t('연결됨') : t('꺼져 있음') }))]} />
-      <SelectRow<string | null> label={t('폴더')} value={cwd} disabled={!deviceId} onChange={setCwd}
-        options={folders.length ? folders.map((f: any) => ({ v: f.cwd, label: f.name, sub: f.cwd })) : [{ v: cwd, label: cwd ? cwd.split('/').pop() || cwd : t('워크스페이스가 없어요') }]} />
-      <SelectRow<string> label={t('권한')} value={mode} disabled={!deviceId} onChange={(v) => setMode(v as AgentMode)} options={MODE_OPTS.map((o) => ({ v: o.v, label: t(o.label) }))} />
+      <SelectRow<string | null> label={t('폴더')} value={cur} disabled={!deviceId} onChange={setCwd} options={folderOpts} />
+      <SelectRow<string> label={t('권한')} value={mode} disabled={!deviceId} onChange={(v) => setMode(v as AgentMode)} options={MODE_OPTS.map((o) => ({ v: o.v, label: t(o.label), sub: t(o.sub) }))} />
     </View>
   );
-  return { deviceId, cwd: deviceId ? cwd : null, mode, node };
+  return { deviceId, cwd: deviceId ? cur : null, mode, node };
 }
 
 function CreateSheet({ tpl, onClose, onCreated, onTemplates, say }: { tpl: BotTemplate | null; onClose: () => void; onCreated: (c: Channel) => void; onTemplates: () => void; say: (m: string) => void }) {
@@ -656,7 +676,7 @@ function CreateSheet({ tpl, onClose, onCreated, onTemplates, say }: { tpl: BotTe
     setBusy(true);
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { return undefined; } })();
     try {
-      const r = await api.createBot({ name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: runs.cwd, agentMode: runs.mode, ...(tpl ? { template: tpl.id, tz } : {}) } as any);
+      const r = await api.createBot({ name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: cwdToWire(runs.cwd), agentMode: runs.mode, ...(tpl ? { template: tpl.id, tz } : {}) } as any);
       putChannel(r.channel); setVisible(false); setTimeout(() => onCreated(r.channel), 220);
     } catch (e: any) { say(errText(e)); } finally { setBusy(false); }
   };
@@ -711,7 +731,7 @@ function TemplatesSheet({ onClose, onPick }: { onClose: () => void; onPick: (tp:
   );
 }
 
-function SettingsSheet({ ch, onClose, say, onPanel }: { ch: Channel | null; onClose: () => void; say: (m: string) => void; onPanel: (tab: PanelTab) => void }) {
+function SettingsSheet({ ch, onClose, say }: { ch: Channel | null; onClose: () => void; say: (m: string) => void }) {
   const C = v2.colors;
   const [visible, setVisible] = useState(true);
   const [avatar, setAvatar] = useState<string>(ch?.avatar || MASCOTS[0]);
@@ -720,7 +740,7 @@ function SettingsSheet({ ch, onClose, say, onPanel }: { ch: Channel | null; onCl
   const [purpose, setPurpose] = useState(ch?.description || '');
   const [worktree, setWorktree] = useState(!!ch?.useWorktree);
   const [muted, setMuted] = useState(!!ch?.muted);
-  const [more, setMore] = useState(false);
+  const [page, setPage] = useState<'root' | 'auto' | 'connect'>('root');
   const [soul, setSoul] = useState(ch?.soul || '');
   const [memory, setMemory] = useState(ch?.memory || '');
   const [busy, setBusy] = useState(false);
@@ -732,7 +752,9 @@ function SettingsSheet({ ch, onClose, say, onPanel }: { ch: Channel | null; onCl
     setBusy(true);
     try {
       const r = await api.updateBot(ch.id, {
-        name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: runs.cwd, agentMode: runs.mode,
+        name: name.trim(), description: purpose.trim() || null, avatar, agentMode: runs.mode,
+        //  실행 위치는 바뀌었을 때만 보낸다 — 이어 가던 대화를 괜히 끊지 않고, 연결이 바뀐 PC 때문에 다른 값 저장이 막히지 않는다
+        ...(runs.deviceId !== ch.deviceId || !sameCwd(runs.cwd, ch.cwd) ? { deviceId: runs.deviceId, cwd: cwdToWire(runs.cwd) } : {}),
         useWorktree: worktree, muted, soul: soul.trim() || null, memory: memory.trim() || null,
       } as any);
       putChannel(r.channel); say(t('저장했어요')); close();
@@ -760,30 +782,36 @@ function SettingsSheet({ ch, onClose, say, onPanel }: { ch: Channel | null; onCl
     </PressableRow>
   );
   return (
-    <Sheet visible={visible} onClose={close} title={t('봇 설정')} maxHeightPct={0.94}>
+    <Sheet visible={visible} onClose={page === 'root' ? close : () => setPage('root')} title={page === 'root' ? t('봇 설정') : undefined} maxHeightPct={0.94}
+      header={page === 'root' ? undefined : (
+        <PressableRow onPress={() => setPage('root')} minHeight={34} radius={v2.radius.sm} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+          <ChevronLeft size={19} color={C.text2} strokeWidth={SW} />
+          <Text style={{ color: C.text, fontSize: v2.font.size.h2, fontWeight: '600' }}>{page === 'auto' ? t('자동화') : t('연결 — 웹훅·MCP')}</Text>
+        </PressableRow>
+      )}>
+      {page !== 'root' ? (
+        <View style={{ flexShrink: 1, marginHorizontal: -14 }}>{page === 'auto' ? <AutomationsPane ch={ch} say={say} /> : <ConnectPane ch={ch} say={say} />}</View>
+      ) : (
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexShrink: 1 }} contentContainerStyle={{ gap: 12, paddingBottom: 8 }}>
         <NameHead avatar={avatar} name={name} onName={setName} onPicture={() => setPick((x) => !x)} />
         {pick ? <PicturePicker value={avatar} onChange={(a) => { setAvatar(a); setPick(false); }} /> : null}
         <TextInput value={purpose} onChangeText={setPurpose} multiline maxLength={300} placeholder={t('무슨 일을 맡길까요?')} placeholderTextColor={C.textDim}
           style={{ minHeight: 56, padding: 12, borderRadius: v2.radius.md, borderWidth: 1, borderColor: C.borderControl, color: C.text, fontSize: v2.font.size.small, backgroundColor: C.base, textAlignVertical: 'top' }} />
+        <SoulMemoryBlock soul={soul} memory={memory} onSoul={setSoul} onMemory={setMemory} />
         {runs.node}
         {toggleRow(t('새 브랜치에서 작업'), t('지금 작업 중인 폴더를 건드리지 않아요(git 저장소만)'), worktree, setWorktree)}
         {toggleRow(t('푸시 끄기'), t('알림은 쌓이고 폰은 울리지 않아요'), muted, setMuted)}
         <View style={{ gap: 6 }}>
-          {link(t('자동화'), CalendarClock, () => onPanel('auto'))}
-          {link(t('연결 — 웹훅·MCP'), Plug, () => onPanel('connect'))}
+          {link(t('자동화'), CalendarClock, () => setPage('auto'))}
+          {link(t('연결 — 웹훅·MCP'), Plug, () => setPage('connect'))}
         </View>
-        <PressableRow onPress={() => setMore((x) => !x)} minHeight={32} radius={v2.radius.sm} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {more ? <ChevronDown size={14} color={C.text3} strokeWidth={SW} /> : <ChevronRight size={14} color={C.text3} strokeWidth={SW} />}
-          <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{t('성격·기억')}</Text>
-        </PressableRow>
-        {more ? <SoulMemoryBlock soul={soul} memory={memory} onSoul={setSoul} onMemory={setMemory} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
           <Button label={t('봇 지우기')} variant="ghost" onPress={remove} />
           <View style={{ flex: 1 }} />
           <Button label={t('저장')} variant="primary" busy={busy} disabled={!name.trim()} onPress={save} />
         </View>
       </ScrollView>
+      )}
     </Sheet>
   );
 }
