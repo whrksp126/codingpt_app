@@ -6,6 +6,8 @@ import { useMyInfo } from '../contexts/MyInfoContext';
 import * as i18n from '../i18n/index.ts';
 import { handleTasksBack } from '../workspace/tasks/tasksUi';
 import { handleIssuesBack } from '../workspace/issues/issuesUi';
+import { handleHomeBack } from '../workspace/home/homeUi';
+import { useResponsive } from '../hooks/useResponsive';
 import { handleChannelsBack } from '../workspace/channels/channelStore';
 
 // 전역 하드웨어 뒤로가기 처리 (Tabs() 내부에 마운트).
@@ -19,6 +21,7 @@ export default function AppBackHandler() {
   const nav = useNavigation<any>();
   const { open: drawerOpen, closeDrawer } = useDrawer();
   const { open: sheetOpen } = useMyInfo();
+  const { isWide } = useResponsive();
   const lastBack = useRef(0);
 
   useEffect(() => {
@@ -39,6 +42,7 @@ export default function AppBackHandler() {
       const atTabRoot = !tabStack || tabStack.index === 0;
 
       if (atRootStack && atTabRoot) {
+        if (!isWide && handleHomeBack()) return true; // 폰: 워크스페이스 → 홈 → 피드
         const now = Date.now();
         if (now - lastBack.current < EXIT_WINDOW_MS) {
           BackHandler.exitApp();
@@ -53,7 +57,7 @@ export default function AppBackHandler() {
 
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
     return () => sub.remove();
-  }, [drawerOpen, sheetOpen, closeDrawer, nav]);
+  }, [drawerOpen, sheetOpen, closeDrawer, nav, isWide]);
 
   return null;
 }

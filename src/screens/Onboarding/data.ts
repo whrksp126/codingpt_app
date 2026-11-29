@@ -4,7 +4,7 @@ import {
   YoutubeLogo, InstagramLogo, MagnifyingGlass, UsersThree, AppStoreLogo, Article, Megaphone,
   Plant, Sparkle, Lightning, RocketLaunch, Lightbulb, Gear, Cards, Compass,
   IconProps,
-} from 'phosphor-react-native';
+} from '../../components/icons';
 
 export type SurveyKey = 'job' | 'referralSource' | 'aiExperience' | 'purposes';
 

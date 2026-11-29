@@ -9,7 +9,7 @@ import {
   ArrowCounterClockwise,
   Play,
   Pause,
-} from 'phosphor-react-native';
+} from '../icons';
 import { useScaleOnPress } from '../../animations/hooks';
 import { haptic } from '../../animations/haptics';
 import * as i18n from '../../i18n/index.ts';

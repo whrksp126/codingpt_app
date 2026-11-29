@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, FlatList, TouchableOpacity, Alert } from 'react-native';
-import { Star, PencilSimple, SortAscending } from 'phosphor-react-native';
+import { Star, PencilSimple, SortAscending } from '../icons';
 import ReviewCard, { Review } from './ReviewCard';
 import ReviewForm from './ReviewForm';
 import StarRating from './StarRating';

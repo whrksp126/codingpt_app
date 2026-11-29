@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
-import { ArrowUp, Stop, Plus, Paperclip, FolderOpen, Camera, Images, Microphone, X, CaretDown, CaretRight, ShieldCheck, File as FileIcon } from 'phosphor-react-native';
+import { ArrowUp, Stop, Plus, Paperclip, FolderOpen, Camera, Images, Microphone, X, CaretDown, CaretRight, ShieldCheck, File as FileIcon } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import KeyTextInput from '../../components/keyboard/KeyTextInput';

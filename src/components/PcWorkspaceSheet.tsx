@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import KeyTextInput from './keyboard/KeyTextInput';
 import { useNavigation } from '@react-navigation/native';
-import { Folder, Check, Warning, FolderPlus } from 'phosphor-react-native';
+import { Folder, Check, Warning, FolderPlus } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { Sheet, PressableRow, Button } from './ui';

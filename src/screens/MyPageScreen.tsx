@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import {
   CaretRight, Desktop, GithubLogo, Cloud, ArrowsClockwise,
   Receipt, Star, GearSix, Lock,
-} from 'phosphor-react-native';
+} from '../components/icons';
 import Heatmap from '../components/Heatmap';
 import AchievementDetailModal, { AchievementDetail } from '../components/Modal/AchievementDetailModal';
 import { HamburgerButton } from '../components/AppTopBar';

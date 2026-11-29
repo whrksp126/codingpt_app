@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { View, Text, Image, ScrollView, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { CaretUp, CaretDown } from 'phosphor-react-native';
+import { CaretUp, CaretDown } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';

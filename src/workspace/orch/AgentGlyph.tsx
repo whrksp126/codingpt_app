@@ -4,7 +4,7 @@
 import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import Animated, { useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing, cancelAnimation, useReducedMotion } from 'react-native-reanimated';
-import { CheckCircle, Question, CircleDashed } from 'phosphor-react-native';
+import { CheckCircle, Question, CircleDashed } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import type { AgentGlyphKind } from './orchModel';
 

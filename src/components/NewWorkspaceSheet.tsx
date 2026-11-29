@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { Laptop, GithubLogo, Cloud, CaretRight, LinkBreak } from 'phosphor-react-native';
+import { Laptop, GithubLogo, Cloud, CaretRight, LinkBreak } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { Sheet, PressableRow } from './ui';

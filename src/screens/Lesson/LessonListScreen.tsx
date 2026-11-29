@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import {
   CheckCircle, SealCheck, ArrowRight, ArrowCounterClockwise,
-} from 'phosphor-react-native';
+} from '../../components/icons';
 import { HamburgerButton } from '../../components/AppTopBar';
 import { v2 } from '../../theme/v2Tokens';
 import { useStore } from '../../contexts/StoreContext';

@@ -8,7 +8,7 @@
 //  · ★ 행은 PressableScale 이다 — 대화 테스트(convBody)가 '허용' 행을 PressableScale 타입으로 집는다.
 import React, { useState } from 'react';
 import { StyleProp, Text, View, ViewStyle } from 'react-native';
-import { Check } from 'phosphor-react-native';
+import { Check } from '../icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../ui/PressableScale';

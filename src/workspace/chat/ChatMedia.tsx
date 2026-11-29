@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Image, ActivityIndicator, Pressable, type LayoutChangeEvent } from 'react-native';
 import Video from 'react-native-video';
 import ReactNativeBlobUtil from 'react-native-blob-util';
-import { FileText, Image as ImageIcon, Play } from 'phosphor-react-native';
+import { FileText, Image as ImageIcon, Play } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableRow from '../../components/ui/PressableRow';

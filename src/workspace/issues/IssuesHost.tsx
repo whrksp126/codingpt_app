@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   SidebarSimple, ArrowsClockwise, Plus, CaretLeft, CaretDown, MagnifyingGlass, ListBullets, Kanban, Table, Check, X,
   ArrowSquareOut, File as FileIcon, Trash, ArrowUp, ArrowDown, Play,
-} from 'phosphor-react-native';
+} from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import { PressableRow, IconButton, Button, Sheet, Seg, EmptyState, PressableScale } from '../../components/ui';
 import { showAppAlert } from '../../components/AppAlert';

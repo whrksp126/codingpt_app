@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Desktop, GithubLogo, Cloud } from 'phosphor-react-native';
+import { Desktop, GithubLogo, Cloud } from '../../components/icons';
 
 import { Label } from '../../components/v2/primitives';
 import { v2 } from '../../theme/v2Tokens';

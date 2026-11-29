@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, TextInput, ScrollView, ActivityIndicator } from 'react-native';
-import { Microphone } from 'phosphor-react-native';
+import { Microphone } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import MicSpectrum from '../chat/MicSpectrum';

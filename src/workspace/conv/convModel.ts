@@ -51,7 +51,11 @@ export interface Thread {
   external?: boolean;
   /** 끊긴 작업(데몬 cut) — limit=사용 한도, restart=PC 쪽 재시작. 있으면 "이어가기" 띠를 그린다. */
   cut?: ThreadCut | null;
+  /** 데몬이 붙든 대기열(§4.10) — 턴이 끝나면 앞에서부터 하나씩 간다. */
+  queue?: QueuedItem[] | null;
 }
+
+export interface QueuedItem { clientId: string; text: string; attachments?: { path?: string; name?: string }[]; at?: number }
 
 export interface ThreadCut { kind: 'limit' | 'restart'; turn: number; at: number; resetsAt?: number | null; chain?: number; auto?: boolean }
 
@@ -97,7 +101,7 @@ export type ConvEvent =
   | { seq: number; ts?: number; op: 'msg'; msg: ConvMsg; first?: number; uuid?: string }
   | { seq: number; ts?: number; op: 'turn'; phase: 'start' | 'end'; turn: number; ok?: boolean; subtype?: string; interrupted?: boolean; durationMs?: number; usage?: Record<string, number>; costUsd?: number }
   | { seq: number; ts?: number; op: 'req'; req: ConvReq; first?: number }
-  | { seq: number; ts?: number; op: 'state'; state?: ThreadState; mode?: string; model?: string | null; usage?: ThreadUsage | null; owner?: ThreadOwner; ownerTid?: number | null; title?: string; titleSet?: boolean; pending?: number; cut?: ThreadCut | null }
+  | { seq: number; ts?: number; op: 'state'; state?: ThreadState; mode?: string; model?: string | null; usage?: ThreadUsage | null; owner?: ThreadOwner; ownerTid?: number | null; title?: string; titleSet?: boolean; pending?: number; cut?: ThreadCut | null; queue?: QueuedItem[] | null }
   | { seq: number; ts?: number; op: 'notice'; level: 'info' | 'warn' | 'error'; code?: string; text?: string };
 
 export interface ConvDelta { key: string; kind: 'text' | 'thinking'; off: number; text: string }
@@ -336,6 +340,7 @@ export function ingestEvents(state: ConvState, events: ConvEvent[] | null | unde
       if (ev.titleSet !== undefined) patch.titleSet = ev.titleSet;
       if (ev.pending !== undefined) patch.pending = ev.pending;
       if (ev.cut !== undefined) patch.cut = ev.cut;
+      if (ev.queue !== undefined) patch.queue = ev.queue;
       thread = { ...(thread || { id: state.threadId || '' }), ...patch };
       // 프로세스가 내려갔거나 죽었다 — 턴 끝 이벤트를 못 받았어도 "작업 중"에 굳지 않는다.
       if (turn && ev.seq > turn.seq && (ev.state === 'idle' || ev.state === 'stopped' || ev.state === 'error')) turn = null;
@@ -649,6 +654,7 @@ export function hideKey(state: ConvState, key: string): ConvState {
 /** 전송이 접수됐다. 서버 msg 가 이미 와 있으면 버블은 이미 걷혔다(아무 일도 없다). */
 export function sendAccepted(state: ConvState, clientId: string, status: 'sent' | 'queued' | string | undefined): ConvState {
   if (serverHas(state, clientId)) return dropOutgoing(state, clientId);
+  if (status === 'held') return dropOutgoing(state, clientId);   // 대기열 카드(thread.queue)가 그린다
   const st: OutStatus = status === 'queued' ? 'queued' : 'sent';
   return patchOutgoing(state, clientId, { status: st, code: undefined });
 }

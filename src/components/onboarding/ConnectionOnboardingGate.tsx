@@ -16,7 +16,7 @@ import {
   Copy,
   Gear,
   PaperPlaneTilt,
-} from 'phosphor-react-native';
+} from '../icons';
 
 import { useWorkspaceShell } from '../../contexts/WorkspaceShellContext';
 import { type AccountDevice } from '../../services/daemonService';

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
-import { X } from 'phosphor-react-native';
+import { X } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { haptic } from '../../animations/haptics';

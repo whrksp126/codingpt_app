@@ -12,7 +12,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { View, Text, TextInput, ScrollView, ActivityIndicator } from 'react-native';
-import { Microphone, Minus, Plus, CheckSquare, Square, Laptop, CaretRight, Check as CheckIcon } from 'phosphor-react-native';
+import { Microphone, Minus, Plus, CheckSquare, Square, Laptop, CaretRight, Check as CheckIcon } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import PressableRow from '../../components/ui/PressableRow';

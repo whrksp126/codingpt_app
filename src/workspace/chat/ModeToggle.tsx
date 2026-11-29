@@ -1,6 +1,6 @@
 import React from 'react';
 import { View } from 'react-native';
-import { ChatCircleDots, TerminalWindow } from 'phosphor-react-native';
+import { ChatCircleDots, TerminalWindow } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';

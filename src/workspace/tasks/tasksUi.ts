@@ -123,6 +123,7 @@ export async function openTaskTerminal(getShell: () => TerminalShell, wsId: stri
   if (!getShell().workspaces.some((w) => w.id === wsId)) { showTasksToast(tx(TASKS_TEXT).wsNotRegistered); return; }
   closeTasksDashboard();
   closeIssues();
+  require('../home/homeUi').closeHome(); // 순환 import 회피
   const S = getShell();
   S.setActive(wsId, isTask ? { allowTask: true } : undefined);
   if (typeof tid === 'number') S.focusTerminal(wsId, tid);

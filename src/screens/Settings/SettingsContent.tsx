@@ -4,7 +4,7 @@ import { useAppAlert } from '../../hooks/useAppAlert';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import DeviceInfo from 'react-native-device-info';
-import { CaretRight, WindowsLogo, AppleLogo } from 'phosphor-react-native';
+import { CaretRight, WindowsLogo, AppleLogo } from '../../components/icons';
 
 import AuthStorage from '../../utils/storage';
 import { useAuth } from '../../contexts/AuthContext';

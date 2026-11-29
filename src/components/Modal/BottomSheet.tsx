@@ -24,6 +24,7 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 import { SPRING_SOFT } from '../../animations/presets';
+import { useModalFrame } from '../ui/modalFrame';
 import { haptic } from '../../animations/haptics';
 import * as i18n from '../../i18n/index.ts';
 
@@ -57,15 +58,16 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
   scrollable = true,
   statusBarTranslucent = false,
 }) => {
+  const { root, ready, kbPad } = useModalFrame(visible);
   const translateY = useSharedValue(800);
   const overlayOpacity = useSharedValue(0);
 
   useEffect(() => {
-    if (visible) {
+    if (visible && ready) {
       translateY.value = withSpring(0, SPRING_SOFT);
       overlayOpacity.value = withTiming(1, { duration: 250 });
     }
-  }, [visible, translateY, overlayOpacity]);
+  }, [visible, ready, translateY, overlayOpacity]);
 
   const close = () => {
     overlayOpacity.value = withTiming(0, { duration: 220 });
@@ -120,9 +122,10 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
       statusBarTranslucent={statusBarTranslucent}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
+        <View {...root} style={{ flex: 1 }}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.wrapper}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={[styles.wrapper, kbPad > 0 && { paddingBottom: kbPad }]}
         >
           <Animated.View style={[styles.overlay, { backgroundColor: v2.colors.scrim }, overlayStyle]}>
             <TouchableOpacity
@@ -157,6 +160,7 @@ const BottomSheet: React.FC<BottomSheetProps> = ({
             </Animated.View>
           </GestureDetector>
         </KeyboardAvoidingView>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );

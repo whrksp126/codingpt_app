@@ -1,6 +1,6 @@
 import React, { useSyncExternalStore } from 'react';
 import { ActivityIndicator } from 'react-native';
-import { Paperclip } from 'phosphor-react-native';
+import { Paperclip } from '../icons';
 
 import { pickAndUploadAttachments, subscribeAttachBusy, getAttachBusy } from '../../services/attachFlow';
 import { showAppAlert } from '../AppAlert';

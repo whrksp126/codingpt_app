@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Modal, Pressable, ActivityIndicator } from 'react-native';
 import Animated, { withTiming } from 'react-native-reanimated';
-import { TerminalWindow } from 'phosphor-react-native';
+import { TerminalWindow } from '../components/icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { PressableRow } from '../components/ui';

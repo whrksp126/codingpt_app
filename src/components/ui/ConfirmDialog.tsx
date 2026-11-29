@@ -3,6 +3,7 @@ import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { v2Colors, v2Radius, v2Font } from '../../theme/v2Tokens';
 import { useThemedStyles } from '../../theme/useThemedStyles';
 import Button from './Button';
+import { useModalFrame } from './modalFrame';
 import * as i18n from '../../i18n/index.ts';
 
 interface ConfirmDialogProps {
@@ -28,6 +29,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onCancel,
 }) => {
   const styles = useThemedStyles(makeStyles);
+  const { root, ready } = useModalFrame(visible);
   return (
     <Modal
       visible={visible}
@@ -39,8 +41,9 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       onRequestClose={onCancel}
     >
       {/* 백드롭 탭 → 닫기. 내부 카드는 별도 Pressable 로 전파 차단. */}
+      <View {...root} style={{ flex: 1 }}>
       <Pressable style={styles.backdrop} onPress={onCancel}>
-        <Pressable style={styles.card} onPress={() => {}}>
+        <Pressable style={[styles.card, !ready && { opacity: 0 }]} onPress={() => {}}>
           <Text style={styles.title}>{title}</Text>
           {!!message && <Text style={styles.message}>{message}</Text>}
           <View style={styles.actions}>
@@ -49,6 +52,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
           </View>
         </Pressable>
       </Pressable>
+      </View>
     </Modal>
   );
 };

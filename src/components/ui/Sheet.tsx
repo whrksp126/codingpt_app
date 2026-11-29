@@ -8,12 +8,13 @@
 //  · Modal 은 독립 네이티브 레이어 — `<KeyAssistOverlay inModal />` 를 자동 마운트한다.
 //  · 닫힘 애니메이션까지 재생한 뒤 언마운트 — 부모는 visible 만 토글하면 된다.
 //  색은 렌더 시점 조회(테마 전환). StyleSheet.create 에 색을 굳히지 않는다.
-import React, { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, LayoutChangeEvent, Modal, Platform, Pressable, StyleProp, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, StyleProp, Text, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { v2 } from '../../theme/v2Tokens';
+import { useModalFrame } from './modalFrame';
 import { KeyAssistOverlay } from '../keyboard/KeyAssist';
 
 /** 모든 Modal 공통 — iPad 회전에서 Modal 이 세로로 고정되지 않게. */
@@ -56,28 +57,12 @@ export default function Sheet({
   const { height: winH } = useWindowDimensions();
   const hidden = Math.max(winH, 800);
   const [mounted, setMounted] = useState(visible);
+  const [openSeq, setOpenSeq] = useState(0);
   const ty = useSharedValue(hidden);
   const scrim = useSharedValue(0);
   const startY = useSharedValue(0);
-  // ★ Android 키보드(2026-11-30 "키보드를 숨기면 시트가 계속 깜빡임"): KeyboardAvoidingView 'height' 는 자기 높이를 바꾸고
-  //  그 높이 변화(onLayout)를 다시 입력으로 쓴다 — 창도 adjustResize 로 같이 줄어드는 기기에선 둘이 서로를 되돌리며 떤다.
-  //  → 키보드 이벤트로 여백 하나만 정하고, 창이 스스로 줄어든 만큼은 뺀다. 여백은 루트 높이를 바꾸지 않으므로 되먹임이 없다.
-  const [kbH, setKbH] = useState(0);
-  const [rootH, setRootH] = useState(0);
-  const fullH = useRef({ w: 0, h: 0 });
-  useEffect(() => {
-    if (Platform.OS !== 'android' || !mounted) return undefined;
-    const a = Keyboard.addListener('keyboardDidShow', (e) => setKbH(e.endCoordinates.height));
-    const b = Keyboard.addListener('keyboardDidHide', () => setKbH(0));
-    return () => { a.remove(); b.remove(); setKbH(0); };
-  }, [mounted]);
-  const onRootLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    if (fullH.current.w !== width) fullH.current = { w: width, h: height };   // 회전
-    else if (height > fullH.current.h) fullH.current.h = height;
-    setRootH(height);
-  };
-  const kbPad = kbH ? Math.max(0, kbH - Math.max(0, fullH.current.h - rootH)) : 0;
+  // 키보드 여백·첫 배치는 modalFrame 이 정본(창에서 직접 잰다 — KeyboardAvoidingView 'height' 는 되먹임으로 떨었다).
+  const { root, ready, kbPad } = useModalFrame(mounted);
 
   const finishClose = () => { setMounted(false); onClosed?.(); };
 
@@ -87,8 +72,7 @@ export default function Sheet({
         setMounted(true);
         ty.value = hidden;
         scrim.value = 0;
-        ty.value = withSpring(0, SHEET_SPRING);
-        scrim.value = withTiming(1, { duration: SCRIM_MS });
+        setOpenSeq((n) => n + 1);
       };
       // ★ Android: 아래 창의 입력칸에 키보드가 떠 있는 채로 Modal(별도 창)을 열면 IME 가 두 창 사이에서
       //  숨었다 떴다를 되풀이하고, KeyboardAvoidingView 가 그때마다 높이를 바꿔 시트가 위·아래로 튀었다
@@ -110,6 +94,14 @@ export default function Sheet({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
+
+  // 슬라이드는 창이 실제 크기로 배치된 뒤에 시작한다(그 전엔 바닥 위치가 틀려 위쪽에 번쩍 보인다).
+  useEffect(() => {
+    if (!visible || !mounted || !ready || !openSeq) return;
+    ty.value = withSpring(0, SHEET_SPRING);
+    scrim.value = withTiming(1, { duration: SCRIM_MS });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, mounted, ready, openSeq]);
 
   const pan = Gesture.Pan()
     .enabled(dismissable)
@@ -135,7 +127,8 @@ export default function Sheet({
       supportedOrientations={MODAL_ORIENTATIONS}
       onRequestClose={dismissable ? onClose : () => {}}
     >
-      <GestureHandlerRootView style={{ flex: 1 }} onLayout={onRootLayout}>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <View {...root} style={{ flex: 1 }}>
         <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.scrim }, scrimStyle]}>
           <Pressable
             style={{ flex: 1 }}
@@ -145,7 +138,8 @@ export default function Sheet({
           />
         </Animated.View>
         <KeyboardAvoidingView
-          behavior="padding"
+          // ★ Android 는 behavior 를 주지 않는다 — 'padding' 은 enabled=false 여도 paddingBottom 을 0 으로 덮어써 kbPad 가 사라진다(2026-11-30 실측).
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           enabled={Platform.OS === 'ios'}
           style={{ flex: 1, justifyContent: 'flex-end', ...(Platform.OS === 'android' ? { paddingBottom: kbPad } : null) }}
           pointerEvents="box-none"
@@ -183,6 +177,7 @@ export default function Sheet({
         </KeyboardAvoidingView>
         {/* Modal 은 독립 네이티브 레이어 — 보조키 오버레이를 여기에도 마운트(전역 규칙) */}
         <KeyAssistOverlay inModal />
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );

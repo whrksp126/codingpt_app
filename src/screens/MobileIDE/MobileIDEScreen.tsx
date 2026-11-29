@@ -26,7 +26,7 @@ import SpecialKeyPanel, { type SpecialKeyName } from '../../components/keyboard/
 import { useModifierKeys, type ModId } from '../../components/keyboard/modifierKeys';
 import { termSeqFor } from '../../components/keyboard/KeyAssist';
 import { useKeyboardOS } from '../../utils/keyboardOSSetting';
-import { Keyboard as KeyboardIcon } from 'phosphor-react-native';
+import { Keyboard as KeyboardIcon } from '../../components/icons';
 import { haptic } from '../../animations/haptics';
 import {
   createInlinePreview, buildPreviewUrl, runCode,
@@ -45,7 +45,7 @@ import { useIdeProject } from '../../contexts/IdeProjectContext';
 import { useCloudHandoff } from '../../hooks/useCloudHandoff';
 import ClaudeLoginSheet from '../../components/ClaudeLoginSheet';
 import { pickAnyFiles } from '../../services/attachmentPicker';
-import { FilePlus, FolderPlus, DownloadSimple, Plus, Play, Globe, ClockCounterClockwise, CaretRight, MagnifyingGlass, TextAa, CaretUp, CaretDown, CloudArrowUp } from 'phosphor-react-native';
+import { FilePlus, FolderPlus, DownloadSimple, Plus, Play, Globe, ClockCounterClockwise, CaretRight, MagnifyingGlass, TextAa, CaretUp, CaretDown, CloudArrowUp } from '../../components/icons';
 import type { DaemonGrepMatch, DaemonSyncEvent, SyncConflictFile } from '../../services/daemonService';
 import { useWorkspaceStore } from '../../contexts/WorkspaceStoreContext';
 import ConflictSheet from '../../components/ConflictSheet';

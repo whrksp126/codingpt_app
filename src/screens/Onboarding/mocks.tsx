@@ -4,7 +4,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withRepeat, withTiming, withSequence, withDelay,
   cancelAnimation, interpolate, Easing, useReducedMotion,
 } from 'react-native-reanimated';
-import { Sparkle, FilePlus, GraduationCap, X } from 'phosphor-react-native';
+import { Sparkle, FilePlus, GraduationCap, X } from '../../components/icons';
 import { v2Colors, v2Font, v2Syntax } from '../../theme/v2Tokens';
 import { MockKind } from './data';
 import * as i18n from '../../i18n/index.ts';

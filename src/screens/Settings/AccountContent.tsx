@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CaretRight } from 'phosphor-react-native';
+import { CaretRight } from '../../components/icons';
 
 import AuthStorage from '../../utils/storage';
 import { useAuth } from '../../contexts/AuthContext';

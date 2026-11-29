@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
-import { ArrowLeft, X } from 'phosphor-react-native';
+import { ArrowLeft, X } from '../../components/icons';
 import ProgressBar from '../../components/ui/ProgressBar';
 import { v2Colors } from '../../theme/v2Tokens';
 

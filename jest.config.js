@@ -6,9 +6,10 @@ module.exports = {
   // 미디어 에셋은 파싱 대상이 아니다 — RN 번들러처럼 모듈 id 스텁으로 치환.
   moduleNameMapper: {
     '\\.(mp3|wav|aac|mp4|mov|ttf|otf)$': '<rootDir>/jest.assetStub.js',
+    '^lucide-react-native$': '<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js',
     '\\.css$': '<rootDir>/jest.assetStub.js', // nativewind global.css — 런타임 의미 없음
   },
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native-documents|react-native-.*|nativewind|@notifee|@react-native-firebase|@react-navigation|phosphor-react-native)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-native-documents|react-native-.*|nativewind|@notifee|@react-native-firebase|@react-navigation|phosphor-react-native|lucide-react-native)/)',
   ],
 };

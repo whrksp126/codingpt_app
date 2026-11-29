@@ -11,7 +11,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { CornersOut } from 'phosphor-react-native';
+import { CornersOut } from '../components/icons';
 import { v2, tint } from '../theme/v2Tokens';
 import PressableScale from '../components/ui/PressableScale';
 import * as i18n from '../i18n/index.ts';

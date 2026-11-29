@@ -16,7 +16,7 @@ import {
   Camera,
   //  pane 안 알림함 — 화면 아래 안내줄을 없애고 조작 줄의 종 버튼으로 모은다(2026-09-21).
   Bell,
-} from 'phosphor-react-native';
+} from '../components/icons';
 
 import v2 from '../theme/v2Tokens';
 import PressableScale from '../components/ui/PressableScale';

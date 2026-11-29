@@ -14,7 +14,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { View, Text, Animated, Easing, PanResponder, Platform, UIManager, Keyboard, Linking, useWindowDimensions } from 'react-native';
 import ReAnimated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Plus, CaretLeft, SidebarSimple, Lightning, Sun } from 'phosphor-react-native';
+import { Plus, CaretLeft, SidebarSimple, Lightning, Sun } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import IconButton from '../../components/ui/IconButton';

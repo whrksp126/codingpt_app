@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, FlatList, ScrollView, ActivityIndicator, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { ArrowDown, ChatCircleDots, TerminalWindow } from 'phosphor-react-native';
+import { ArrowDown, ChatCircleDots, TerminalWindow } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';

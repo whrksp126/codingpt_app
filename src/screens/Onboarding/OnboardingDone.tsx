@@ -5,7 +5,7 @@ import Animated, {
   useSharedValue, useAnimatedStyle, withRepeat, withTiming, withDelay,
   interpolate, Easing, useReducedMotion, cancelAnimation,
 } from 'react-native-reanimated';
-import { Check, Briefcase, Sparkle, RocketLaunch, IconProps } from 'phosphor-react-native';
+import { Check, Briefcase, Sparkle, RocketLaunch, IconProps } from '../../components/icons';
 import PressableScale from '../../components/ui/PressableScale';
 import { v2Colors, v2Font } from '../../theme/v2Tokens';
 import { useThemedStyles } from '../../theme/useThemedStyles';

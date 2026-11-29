@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
-import { Warning, Laptop, Cloud } from 'phosphor-react-native';
+import { Warning, Laptop, Cloud } from './icons';
 
 import { v2, tint } from '../theme/v2Tokens';
 import { Sheet, PressableRow, Button } from './ui';

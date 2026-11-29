@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, TouchableOpacity } from 'react-native';
-import { Star } from 'phosphor-react-native';
+import { Star } from '../icons';
 
 interface StarRatingProps {
   rating: number;

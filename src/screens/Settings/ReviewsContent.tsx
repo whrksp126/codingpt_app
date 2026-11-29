@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, ScrollView, RefreshControl, ActivityIndicator, Image, Pressable, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Trash } from 'phosphor-react-native';
+import { Trash } from '../../components/icons';
 import StarRating from '../../components/Review/StarRating';
 import reviewService, { MyReview } from '../../services/reviewService';
 import { useStore } from '../../contexts/StoreContext';

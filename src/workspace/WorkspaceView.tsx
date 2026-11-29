@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, Pressable, PanResponder, LayoutChangeEvent, useWindowDimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { SidebarSimple, Bell, MagnifyingGlass, Plus, ListBullets } from 'phosphor-react-native';
+import { openHome } from './home/homeUi';
+import { SidebarSimple, House, Bell, MagnifyingGlass, Plus, ListBullets } from '../components/icons';
 import IdeBody from './IdeBody';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PressableScale from '../components/ui/PressableScale';
@@ -22,7 +23,7 @@ import type { WorkspaceMeta } from '../services/workspaceService';
 import { openNotifPanel } from '../components/NotificationsPanel';
 import { getIdeControl } from './uiControls';
 import { collapseKeyAssist } from '../components/keyboard/KeyAssist';
-import { LinkBreak } from 'phosphor-react-native';
+import { LinkBreak } from '../components/icons';
 import AddTerminalMenu from './AddTerminalMenu';
 import AddSurfaceSheet from './AddSurfaceSheet';
 import PortsSheet from './PortsSheet';
@@ -802,6 +803,7 @@ export default function WorkspaceView() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             {/* 채움 유무로 열림/닫힘 표현(색 아님) */}
             <IconButton icon={SidebarSimple} weight={(isWide ? dockedOpen : drawerOpen) ? 'fill' : 'regular'} accessibilityLabel={i18n.t('워크스페이스 목록')} onPress={onOpenSidebar} />
+            {!isWide ? <IconButton icon={House} accessibilityLabel={i18n.t('홈')} onPress={() => openHome()} /> : null}
             {/* 벨 = 알림 패널 직접 오픈(사이드바가 열리던 버그 수정 — 패널은 셸 레벨 마운트) */}
             <View>
               <IconButton icon={Bell} accessibilityLabel={i18n.t('알림')} onPress={openNotifPanel} />

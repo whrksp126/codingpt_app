@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { X } from 'phosphor-react-native';
+import { X } from '../icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { collapseKeyAssist } from '../keyboard/KeyAssist';

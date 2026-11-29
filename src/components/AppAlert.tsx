@@ -7,6 +7,7 @@ import { haptic } from '../animations/haptics';
 import * as i18n from '../i18n/index.ts';
 import { noteModalClosing, useOverlayLayer, type OverlayLayer } from './modalLayer';
 import Button from './ui/Button';
+import { useModalFrame } from './ui/modalFrame';
 
 const C = v2.colors;
 // 다이얼로그 그림자(설계 §0.7): 0 16 48 rgba(0,0,0,.45) — iOS shadow* / Android elevation.
@@ -53,6 +54,7 @@ export function hideAppAlert(): void {
 export function AppAlertHost({ layer = 'root' }: { layer?: OverlayLayer } = {}) {
   const [spec, setSpec] = useState<AppAlertSpec | null>(current);
   const cur = useOverlayLayer();
+  const { root, ready } = useModalFrame(!!spec && cur === layer);
   useEffect(() => {
     const fn = () => setSpec(current);
     listeners.add(fn);
@@ -73,7 +75,8 @@ export function AppAlertHost({ layer = 'root' }: { layer?: OverlayLayer } = {}) 
       visible transparent animationType="none"
       onRequestClose={() => (cancel ? onBtn(cancel) : hideAppAlert())}
     >
-      <Animated.View entering={FadeIn.duration(150)} style={{ flex: 1 }}>
+      <View {...root} style={{ flex: 1 }}>
+      {ready ? <Animated.View entering={FadeIn.duration(150)} style={{ flex: 1 }}>
         <Pressable
           style={{ flex: 1, backgroundColor: C.scrim, alignItems: 'center', justifyContent: 'center', padding: 28 }}
           onPress={() => (cancel ? onBtn(cancel) : undefined)} // cancel 버튼이 있을 때만 바깥 탭 닫기
@@ -105,7 +108,8 @@ export function AppAlertHost({ layer = 'root' }: { layer?: OverlayLayer } = {}) 
             </Pressable>
           </Animated.View>
         </Pressable>
-      </Animated.View>
+      </Animated.View> : null}
+      </View>
       {/* Modal 은 독립 네이티브 레이어 — 보조키 오버레이를 별도 마운트해야 알럿 위에서도 동작 규칙 유지 */}
       <KeyAssistOverlay inModal />
     </Modal>

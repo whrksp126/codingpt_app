@@ -6,7 +6,7 @@
 
 import React, { useState } from 'react';
 import { View, Text, TextInput, ScrollView } from 'react-native';
-import { CaretRight, CheckSquare, Square, Minus, Plus, Check } from 'phosphor-react-native';
+import { CaretRight, CheckSquare, Square, Minus, Plus, Check } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import PressableRow from '../../components/ui/PressableRow';

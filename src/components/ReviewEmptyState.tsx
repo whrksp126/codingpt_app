@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import { Star } from 'phosphor-react-native';
+import { Star } from './icons';
 import * as i18n from '../i18n/index.ts';
 
 /**

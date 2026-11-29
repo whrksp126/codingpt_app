@@ -7,11 +7,11 @@ import { Insets, Platform, Pressable, PressableProps, StyleProp, ViewStyle } fro
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { v2 } from '../../theme/v2Tokens';
 
-/** phosphor-react-native 아이콘 컴포넌트 모양(size/color/weight). */
+/** 앱 아이콘(components/icons) 컴포넌트 모양(size/color/weight). */
 export type IconComponent = React.ComponentType<{ size?: number; color?: string; weight?: any }>;
 
 export type IconButtonProps = Omit<PressableProps, 'style' | 'children' | 'accessibilityLabel'> & {
-  /** phosphor 아이콘 컴포넌트(예: `icon={X}`). children 을 주면 무시된다 */
+  /** 앱 아이콘 컴포넌트(예: `icon={X}`). children 을 주면 무시된다 */
   icon?: IconComponent;
   children?: React.ReactNode;
   accessibilityLabel: string;
@@ -19,7 +19,7 @@ export type IconButtonProps = Omit<PressableProps, 'style' | 'children' | 'acces
   color?: string;
   /** 아이콘 크기(기본 20) */
   iconSize?: number;
-  /** phosphor weight(기본 regular) */
+  /** 굵기(기본 regular) */
   weight?: 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
   /** 시각 크기(기본 36) — 히트 영역은 hitSlop 으로 44 까지 보충 */
   size?: number;

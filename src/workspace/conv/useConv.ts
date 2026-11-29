@@ -79,6 +79,7 @@ export interface ConvApi {
   interrupt: () => Promise<void>;
   continueCut: () => Promise<void>;
   dismissCut: () => Promise<void>;
+  queueAct: (clientId: string, action: 'now' | 'remove') => Promise<boolean>;
   respond: (reqId: string, decision: 'allow' | 'deny' | 'answer', opts?: RespondOpts) => Promise<void>;
   setMode: (mode: string) => Promise<void>;
   /** 모델 — conv.set {model}. 대화가 없으면 첫 메시지(conv.create)에 싣는다. */
@@ -403,6 +404,8 @@ export default function useConv(opts: UseConvOpts): ConvApi {
       }
       const r = await convService.send(h, {
         threadId: id, clientId, text: out.sendText,
+        // 일하는 중에 쓴 글은 데몬 대기열로(고치거나 뺄 수 있다). 구 데몬은 이 필드를 모르고 바로 끼워넣는다.
+        ...(isWorking(stateRef.current) ? { hold: true } : {}),
         ...(out.attachments && out.attachments.length ? { attachments: attachmentsForWire(out.attachments) } : {}),
       });
       if (r && (r.ok === false || r.status === 'failed')) {
@@ -483,6 +486,14 @@ export default function useConv(opts: UseConvOpts): ConvApi {
     void pull();
     if (r && r.ok === false && r.code) throw new ConvError(r.code, r.code);
   }, [pull]);
+  const queueAct = useCallback(async (clientId: string, action: 'now' | 'remove'): Promise<boolean> => {
+    const id = idRef.current;
+    if (!id) return false;
+    const r = await convService.queue(optsRef.current.host, { threadId: id, clientId, action });
+    void pull();
+    return !!(r && r.ok !== false);
+  }, [pull]);
+
   const dismissCut = useCallback(async () => {
     const id = idRef.current;
     if (!id) return;
@@ -672,6 +683,6 @@ export default function useConv(opts: UseConvOpts): ConvApi {
     agent: state.thread?.agent || newAgent,
     model: (state.thread ? state.thread.model || (state.thread.usage && state.thread.usage.model) || null : newModel) || null,
     effort: (state.thread ? state.thread.effort || '' : newEffort) || '',
-    send, retry, discard, interrupt, continueCut, dismissCut, respond, setMode, setModel, setEffort, setAgent, loadDetail, setTitle, loadOlder, refresh, loadCommands, toTerminal, retryFailed, hideFailed,
+    send, retry, discard, interrupt, continueCut, dismissCut, queueAct, respond, setMode, setModel, setEffort, setAgent, loadDetail, setTitle, loadOlder, refresh, loadCommands, toTerminal, retryFailed, hideFailed,
   };
 }

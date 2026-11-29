@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MagnifyingGlass, TerminalWindow, Code, Globe, File as FileIcon, DeviceMobile, ChatCircle } from 'phosphor-react-native';
+import { MagnifyingGlass, TerminalWindow, Code, Globe, File as FileIcon, DeviceMobile, ChatCircle } from '../components/icons';
 
 import { v2, currentScheme } from '../theme/v2Tokens';
 import useKeyboardHeight from '../hooks/useKeyboardHeight';

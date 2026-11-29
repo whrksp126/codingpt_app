@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Modal, Animated, PanResponder, LayoutChangeEvent, useWindowDimensions, Clipboard } from 'react-native';
 import ReAnimated, { FadeIn } from 'react-native-reanimated';
-import { CaretRight, CaretUp, CaretDown, Plus, Folder as FolderIcn, ArrowClockwise, MagnifyingGlass, X, DotsThree, PencilSimple, Trash, FilePlus, SidebarSimple, Eye, Code, Copy, Scissors, ClipboardText, CopySimple, ArrowSquareOut, Link, SquareSplitHorizontal } from 'phosphor-react-native';
+import { CaretRight, CaretUp, CaretDown, Plus, Folder as FolderIcn, ArrowClockwise, MagnifyingGlass, X, DotsThree, PencilSimple, Trash, FilePlus, SidebarSimple, Eye, Code, Copy, Scissors, ClipboardText, CopySimple, ArrowSquareOut, Link, SquareSplitHorizontal } from '../components/icons';
 import { v2, v2Scheme } from '../theme/v2Tokens';
 import IconButton from '../components/ui/IconButton';
 import PressableRow from '../components/ui/PressableRow';

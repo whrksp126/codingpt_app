@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView, Linking } from 'react-native';
 import KeyTextInput from './keyboard/KeyTextInput';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
-import { GithubLogo, MagnifyingGlass, Lock, GitBranch, Folder, FolderOpen, CaretRight, House, ArrowUp, Warning } from 'phosphor-react-native';
+import { GithubLogo, MagnifyingGlass, Lock, GitBranch, Folder, FolderOpen, CaretRight, House, ArrowUp, Warning } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { Sheet, PressableRow, Button, EmptyState, buttonLabelColor } from './ui';

@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 // RN 0.80 코어 Clipboard(deprecated 이나 동작) — 신규 네이티브 의존성 없이 복사 지원.
 import { View, Text, ScrollView, Clipboard, Linking } from 'react-native';
 import Markdown from 'react-native-markdown-display';
-import { Copy, Check } from 'phosphor-react-native';
+import { Copy, Check } from '../../components/icons';
 
 import { v2, currentScheme } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';

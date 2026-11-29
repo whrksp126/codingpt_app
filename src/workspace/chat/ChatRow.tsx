@@ -1,6 +1,6 @@
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import { View, Text, ActivityIndicator, Image, ScrollView } from 'react-native';
-import { CaretRight, Image as ImageIcon, WarningCircle } from 'phosphor-react-native';
+import { CaretRight, Image as ImageIcon, WarningCircle } from '../../components/icons';
 
 import { v2, tint } from '../../theme/v2Tokens';
 import { useTheme } from '../../contexts/ThemeContext';

@@ -28,6 +28,7 @@ import {
   putChannel, putMessage, dropChannel, needsYouCount,
 } from './channelStore';
 import { BotAvatar, BotHome, AutomationsPane, ConnectPane, SoulMemoryBlock, SelectRow, Spinner, MODE_OPTS, errText, clockText, runsOnText, type Badge } from './BotPanes';
+import { useHome, HOME_TAB_BAR_HEIGHT } from '../home/homeUi';
 import { MASCOTS } from './mascots';
 import { cwdToWire, sameCwd } from './cwd';
 
@@ -75,6 +76,7 @@ export default function ChannelsHost() {
   const C = v2.colors;
   const st = useChannels();
   const insets = useSafeAreaInsets();
+  const home = useHome();
   const { isWide } = useResponsive();
   const { openDrawer, dockedOpen, toggleDocked } = useDrawer();
   const deviceName = useDeviceName();
@@ -142,7 +144,7 @@ export default function ChannelsHost() {
     <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0,
       paddingTop: insets.top, paddingRight: insets.right, paddingLeft: isWide && dockedOpen ? 0 : insets.left, backgroundColor: C.surface }}>
       {header}
-      <View style={{ flex: 1, backgroundColor: C.base, paddingBottom: sel ? 0 : insets.bottom }}>
+      <View style={{ flex: 1, backgroundColor: C.base, paddingBottom: sel ? 0 : insets.bottom + (home.open && !isWide ? HOME_TAB_BAR_HEIGHT : 0) }}>
         {sel ? <BotRoom key={sel.id} ch={sel} say={say} onSetup={() => setSettings(sel.id)} onItem={(n) => setPanel({ tab: 'home', item: n })} bottomInset={insets.bottom} />
           : <BotList onCreate={() => setCreate({ tpl: null })} onTemplates={() => setTemplates(true)} />}
       </View>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { View, Text, Pressable, ScrollView, Animated, Keyboard, KeyboardAvoidingView, BackHandler, Platform, TextInput, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Keyboard as KeyboardIcon, CaretDown, ArrowElbowDownLeft, Microphone, X } from 'phosphor-react-native';
+import { Keyboard as KeyboardIcon, CaretDown, ArrowElbowDownLeft, Microphone, X } from '../icons';
 
 import { haptic } from '../../animations/haptics';
 import { v2 } from '../../theme/v2Tokens';

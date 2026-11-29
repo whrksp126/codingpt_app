@@ -6,8 +6,8 @@ import {
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import {
   ArrowDown, ChatCircleDots, ListBullets, NotePencil, DotsThree, TerminalWindow, Copy, TextAa, ShareNetwork, WifiSlash, ArrowsClockwise, X,
-  MagnifyingGlass, CaretUp, CaretDown, Check,
-} from 'phosphor-react-native';
+  MagnifyingGlass, CaretUp, CaretDown, Check, ArrowUp, PencilSimple,
+} from '../../components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { v2 } from '../../theme/v2Tokens';
@@ -682,6 +682,19 @@ export default function ConvBody(props: ConvBodyProps) {
 
       {actErr ? <Text style={{ color: C.error, fontSize: v2.font.size.caption, paddingHorizontal: 14, paddingTop: 2 }}>{errorText(actErr)}</Text> : null}
 
+      {conv.thread?.queue?.length ? (
+        <QueueCards C={C} items={conv.thread.queue} working={conv.working}
+          onNow={(q) => { haptic.select(); conv.queueAct(q.clientId, 'now').catch((e) => flashErr(toConvError(e).code)); }}
+          onRemove={(q) => { haptic.select(); conv.queueAct(q.clientId, 'remove').catch((e) => flashErr(toConvError(e).code)); }}
+          onEdit={(q) => {
+            haptic.select();
+            // 뺀 것이 확인된 뒤에만 입력칸으로 — 그 사이 이미 전송됐으면 같은 글이 두 번 간다.
+            conv.queueAct(q.clientId, 'remove')
+              .then((ok) => { if (ok) { const cur = draftRef.current; onDraftAppend(cur.trim() ? `${cur.replace(/\s+$/, '')}\n${q.text}` : q.text); } })
+              .catch((e) => flashErr(toConvError(e).code));
+          }} />
+      ) : null}
+
       {conv.thread?.cut && !conv.working ? (
         <CutStrip C={C} cut={conv.thread.cut}
           onContinue={() => { haptic.select(); conv.continueCut().catch((e) => flashErr(toConvError(e).code)); }}
@@ -823,6 +836,29 @@ const KEEP_POS = { minIndexForVisible: 1 };
 const Composer = memo(ChatComposer);
 
 /** 끊긴 작업 띠 — 사용 한도/재시작으로 멈춘 턴. 자동 이어가기 예정이면 시각을, 아니면 버튼만. */
+/** 대기열 카드(데몬 thread.queue) — 컴포저 위. [지금 보내기=끼워넣기][수정][빼기]. 첨부가 있으면 수정 대신 빼기만(첨부가 사라지지 않게). */
+function QueueCards({ C, items, working, onNow, onEdit, onRemove }: { C: any; items: import('./convModel').QueuedItem[]; working: boolean; onNow: (q: import('./convModel').QueuedItem) => void; onEdit: (q: import('./convModel').QueuedItem) => void; onRemove: (q: import('./convModel').QueuedItem) => void }) {
+  const btn = { width: 34, height: 34, alignItems: 'center' as const, justifyContent: 'center' as const, borderRadius: v2.radius.md };
+  return (
+    <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)}
+      style={{ marginHorizontal: 10, marginTop: 8, borderRadius: v2.radius.lg, borderWidth: 1, borderColor: C.border, backgroundColor: C.elevated, overflow: 'hidden' }}>
+      <Text style={{ color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600', paddingHorizontal: 12, paddingTop: 8 }}>
+        {working ? i18n.t('대기열 {n}개 · 끝나면 차례로 보내요', { n: items.length }) : i18n.t('대기열 {n}개 · 멈춰 있어요', { n: items.length })}
+      </Text>
+      <ScrollView style={{ maxHeight: 148 }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+        {items.map((q) => (
+          <View key={q.clientId} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 4, minHeight: 40 }}>
+            <Text numberOfLines={2} style={{ flex: 1, color: C.text, fontSize: v2.font.size.small, lineHeight: 18 }}>{q.text.trim() || i18n.t('첨부 {n}개', { n: q.attachments?.length || 0 })}</Text>
+            <PressableScale onPress={() => onNow(q)} accessibilityRole="button" accessibilityLabel={working ? i18n.t('지금 끼워넣기') : i18n.t('지금 보내기')} style={btn}><ArrowUp size={16} color={C.text} weight="bold" /></PressableScale>
+            {q.attachments?.length ? null : <PressableScale onPress={() => onEdit(q)} accessibilityRole="button" accessibilityLabel={i18n.t('수정')} style={btn}><PencilSimple size={15} color={C.text2} /></PressableScale>}
+            <PressableScale onPress={() => onRemove(q)} accessibilityRole="button" accessibilityLabel={i18n.t('대기열에서 빼기')} style={btn}><X size={16} color={C.text2} /></PressableScale>
+          </View>
+        ))}
+      </ScrollView>
+    </Animated.View>
+  );
+}
+
 function CutStrip({ C, cut, onContinue, onDismiss }: { C: any; cut: NonNullable<import('./convModel').Thread['cut']>; onContinue: () => void; onDismiss: () => void }) {
   const at = cut.resetsAt ? new Date(cut.resetsAt) : null;
   const hm = at ? `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}` : '';

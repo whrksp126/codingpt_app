@@ -5,7 +5,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, RefreshControl, LayoutAnimation } from 'react-native';
-import { CaretDown, CaretRight, Laptop } from 'phosphor-react-native';
+import { CaretDown, CaretRight, Laptop } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import { EmptyState, SectionHeader } from '../../components/ui';

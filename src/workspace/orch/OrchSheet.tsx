@@ -4,7 +4,7 @@
 //  ③ 멈추기·정리·닫기. 워커를 띄우고 일을 나누는 것은 PC 터미널 안의 코디네이터 에이전트가 한다.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
-import { TerminalWindow } from 'phosphor-react-native';
+import { TerminalWindow } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { haptic } from '../../animations/haptics';

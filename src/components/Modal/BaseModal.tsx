@@ -22,6 +22,7 @@ import {
   GestureHandlerRootView,
 } from 'react-native-gesture-handler';
 import { SPRING_SOFT } from '../../animations/presets';
+import { useModalFrame } from '../ui/modalFrame';
 import { useTheme } from '../../contexts/ThemeContext';
 import * as i18n from '../../i18n/index.ts';
 
@@ -54,6 +55,7 @@ const BaseModal: React.FC<BaseModalProps> = ({
 }) => {
   useTheme(); // 테마 전환 시 리렌더 — 색은 아래에서 렌더 시점 v2.colors 로 읽는다
   const isDialog = presentation === 'dialog';
+  const { root, ready, kbPad } = useModalFrame(visible);
   const C = v2.colors;
   const sheetBg = C.elevated;
   const handleBg = C.borderControl;
@@ -64,7 +66,7 @@ const BaseModal: React.FC<BaseModalProps> = ({
   const dialogIn = useSharedValue(0);
 
   useEffect(() => {
-    if (visible) {
+    if (visible && ready) {
       overlayOpacity.value = 0;
       overlayOpacity.value = withTiming(1, { duration: 150 });
       if (isDialog) {
@@ -75,7 +77,7 @@ const BaseModal: React.FC<BaseModalProps> = ({
         translateY.value = withSpring(0, SPRING_SOFT);
       }
     }
-  }, [visible, translateY, overlayOpacity, dialogIn, isDialog]);
+  }, [visible, translateY, overlayOpacity, dialogIn, isDialog, ready]);
 
   const close = (result?: any) => {
     if (onResult) onResult(result);
@@ -150,9 +152,10 @@ const BaseModal: React.FC<BaseModalProps> = ({
       onRequestClose={handleRequestClose}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
+        <View {...root} style={{ flex: 1 }}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={[styles.wrapper, isDialog && styles.wrapperCenter]}
+          style={[styles.wrapper, isDialog && styles.wrapperCenter, kbPad > 0 && { paddingBottom: kbPad }]}
         >
           <Animated.View style={[styles.overlay, { backgroundColor: v2.colors.scrim }, overlayStyle]}>
             <TouchableOpacity
@@ -191,6 +194,7 @@ const BaseModal: React.FC<BaseModalProps> = ({
           </GestureDetector>
           )}
         </KeyboardAvoidingView>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );

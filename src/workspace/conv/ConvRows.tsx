@@ -1,7 +1,7 @@
 import React, { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
-import { WarningCircle, ArrowClockwise, Trash, Clock, Image as ImageIcon, FileText, ArrowsOutSimple } from 'phosphor-react-native';
+import { WarningCircle, ArrowClockwise, Trash, Clock, Image as ImageIcon, FileText, ArrowsOutSimple } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { useTheme } from '../../contexts/ThemeContext';

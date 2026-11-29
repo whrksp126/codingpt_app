@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Modal, Pressable } from 'react-native';
 import Animated, { withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TerminalWindow, Globe, DeviceMobile, CaretRight, ChatCircle } from 'phosphor-react-native';
+import { TerminalWindow, Globe, DeviceMobile, CaretRight, ChatCircle } from '../components/icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { PressableRow } from '../components/ui';

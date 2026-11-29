@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Image, TouchableOpacity, Alert } from 'react-native';
-import { PencilSimple, Trash } from 'phosphor-react-native';
+import { PencilSimple, Trash } from '../icons';
 import StarRating from './StarRating';
 import * as i18n from '../../i18n/index.ts';
 

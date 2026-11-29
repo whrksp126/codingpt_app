@@ -10,7 +10,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, ScrollView, TextInput, Linking, ActivityIndicator } from 'react-native';
-import { DotsThree, CaretRight, CaretDown, CheckSquare, Square, Check as CheckIcon } from 'phosphor-react-native';
+import { DotsThree, CaretRight, CaretDown, CheckSquare, Square, Check as CheckIcon } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import PressableRow from '../../components/ui/PressableRow';

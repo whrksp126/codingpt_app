@@ -960,6 +960,7 @@ export const WorkspaceShellProvider = ({ children }: { children: ReactNode }) =>
   // 채팅 알림·딥링크의 목적지 — 그 대화의 탭. 런타임(레이아웃)이 아직 없으면(콜드스타트) 잠깐 기다렸다 다시 본다.
   const openChatThread = useCallback((wsId: string, threadId: string, title?: string) => {
     if (!wsId || !threadId) return;
+    require('../workspace/home/homeUi').closeHome();
     let tries = 0;
     const attempt = () => {
       tries += 1;
@@ -1474,6 +1475,7 @@ export const WorkspaceShellProvider = ({ children }: { children: ReactNode }) =>
     }
     // 작업 run 터미널의 알림(승인 요청 등) — 목적지는 현황판의 그 run 이다(설계 §4).
     if (isTaskWorkspaceMeta(w)) { openTasksDashboard({ cwd: w.localPath || null, win: p.win }); return true; }
+    require('../workspace/home/homeUi').closeHome();
     setActive(wsId);
     // 레이아웃 준비 후 그 win 터미널을 활성 탭+포커스(읽음은 사용자가 실제 터치할 때).
     setTimeout(() => activateNotifTerminal(wsId, typeof p.win === 'number' ? p.win : null), 500);

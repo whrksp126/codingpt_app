@@ -5,7 +5,7 @@ import {
   Backspace as BackspaceIcon,
   KeyReturn,
   CaretUpDown,
-} from 'phosphor-react-native';
+} from '../icons';
 
 import { haptic } from '../../animations/haptics';
 import { v2 } from '../../theme/v2Tokens';

@@ -4,7 +4,7 @@ import Animated, {
   Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, cancelAnimation,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { CaretRight, CaretLeft, Copy, Check, Robot, SpeakerHigh, Stop, WarningCircle } from 'phosphor-react-native';
+import { CaretRight, CaretLeft, Copy, Check, Robot, SpeakerHigh, Stop, WarningCircle } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { useTheme } from '../../contexts/ThemeContext';

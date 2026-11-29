@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import {
   ArrowLeft, CheckCircle, PlayCircle, ArrowCounterClockwise, Gift, Play, LockKeyOpen,
-} from 'phosphor-react-native';
+} from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import { useStore } from '../../contexts/StoreContext';
 import { useLesson } from '../../contexts/LessonContext';

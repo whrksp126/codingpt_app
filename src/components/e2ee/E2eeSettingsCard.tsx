@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { Desktop, DeviceMobile, Trash, CaretRight, WarningCircle, PencilSimple, CheckCircle, X, SealCheck } from 'phosphor-react-native';
+import { Desktop, DeviceMobile, Trash, CaretRight, WarningCircle, PencilSimple, CheckCircle, X, SealCheck } from '../icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../ui/PressableScale';

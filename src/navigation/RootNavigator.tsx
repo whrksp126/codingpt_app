@@ -38,6 +38,7 @@ import NotificationsPanel from '../components/NotificationsPanel';
 import TasksDashboardHost from '../workspace/tasks/TasksDashboardHost';
 import NewTaskSheet from '../workspace/tasks/NewTaskSheet';
 import IssuesHost from '../workspace/issues/IssuesHost';
+import HomeHost, { HomeTabBar } from '../workspace/home/HomeHost';
 import ChannelsHost from '../workspace/channels/ChannelsHost';
 import DispatchSheet from '../workspace/dispatch/DispatchSheet';
 import OrchSheet from '../workspace/orch/OrchSheet';
@@ -168,6 +169,8 @@ function ShellLayout() {
         <View style={{ flex: 1 }}>
           {/* 메인 = PC식 워크스페이스뷰(타일 pane). 기존 홈/프로젝트/배우기 탭 셸 대체. */}
           <WorkspaceView />
+          {/* 폰 홈(하단 탭) — 워크스페이스 바로 위, 다른 장소들 아래. */}
+          <HomeHost />
           {/* 진행 현황 — 메인 자리의 장소(모달 아님, 2026-09-29). 워크스페이스 **바로 위** 형제로 둬야
               아래 시트·드로어·알럿이 그 위에 뜬다(겹침은 형제 순서로만 — zIndex 를 주면 드로어를 덮는다). */}
           <TasksDashboardHost />
@@ -175,6 +178,7 @@ function ShellLayout() {
           <IssuesHost />
           {/* 알림 채널 — 같은 규칙의 형제 장소(사이드바 알림 채널 행·푸시 codingpt://channel/<id>). */}
           <ChannelsHost />
+          <HomeTabBar />
           {/* 새 알림 도착 효과음(포그라운드) — 0x0 히든 플레이어 */}
           <NotifSound />
           {/* 내 정보 시트(아래) → 드로어(위) 순서로 오버레이. */}

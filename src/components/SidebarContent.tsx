@@ -9,7 +9,7 @@ import {
   PushPin, PencilSimple, Palette, ArrowUp, ArrowDown, ArrowLineUp, X, Trash, ListChecks,
   CaretRight, Folder, GitBranch, TerminalWindow, Check, ArrowsClockwise, Sun, SlidersHorizontal, 
   TreeStructure, Robot,
-} from 'phosphor-react-native';
+} from './icons';
 import { v2 } from '../theme/v2Tokens';
 import { useDrawer } from '../contexts/DrawerContext';
 import { useMyInfo } from '../contexts/MyInfoContext';
@@ -26,6 +26,7 @@ import lanLink from '../services/lanLink';
 import { haptic } from '../animations/haptics';
 import { PressableRow, IconButton, SectionHeader } from './ui';
 import * as i18n from '../i18n/index.ts';
+import { closeHome } from '../workspace/home/homeUi';
 import { openTasksDashboard, openNewTask, closeTasksDashboard, subscribeTasksUi, getTasksUi } from '../workspace/tasks/tasksUi';
 import { scopeToHost, needsInputByHost } from '../workspace/tasks/tasksModel';
 import { useTasksModel, getBucket } from '../workspace/tasks/useTasks';
@@ -166,6 +167,7 @@ export default function SidebarContent({ overlay = false }: { overlay?: boolean 
     afterNav();
     closeIssues();
     closeChannels();
+    closeHome();
     closeTasksDashboard(); // 워크스페이스로 들어간다 = 진행 현황·자동화에서 나간다(장소는 하나)
    
     requestAnimationFrame(() => {
@@ -219,6 +221,7 @@ export default function SidebarContent({ overlay = false }: { overlay?: boolean 
   const onNewWorkspace = useCallback(() => {
     collapseKeyAssist(); // 시트 오픈 = 키보드/특수키 패널 내림
     if (overlay) closeDrawer();
+    closeHome();
     S.openNewWs();
   }, [overlay, closeDrawer, S]);
 

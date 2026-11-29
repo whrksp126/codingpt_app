@@ -12,7 +12,7 @@ import {
   CaretLeft, CaretRight, MagnifyingGlass, DeviceMobile,
   ChatCircle,
   Crosshair, Wrench, ArrowSquareOut, UploadSimple, Palette, Desktop, Sun, Moon,
-} from 'phosphor-react-native';
+} from '../components/icons';
 import { v2, tint } from '../theme/v2Tokens';
 import { IconButton, Button, buttonLabelColor, PressableRow, Seg, Toggle } from '../components/ui';
 import { useTheme, type ThemePreference } from '../contexts/ThemeContext';

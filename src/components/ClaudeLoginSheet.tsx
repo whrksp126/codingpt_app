@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator, Linking } from 'react-native';
 import KeyTextInput from './keyboard/KeyTextInput';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
-import { SignIn, ArrowSquareOut, CheckCircle, Warning, Cloud, Laptop } from 'phosphor-react-native';
+import { SignIn, ArrowSquareOut, CheckCircle, Warning, Cloud, Laptop } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { Sheet, Button } from './ui';

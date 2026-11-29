@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Image } from 'react-native';
-import { Lock } from 'phosphor-react-native';
+import { Lock } from '../icons';
 import BaseModal from './BaseModal';
 import * as i18n from '../../i18n/index.ts';
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
-import { CheckCircle, Circle } from 'phosphor-react-native';
+import { CheckCircle, Circle } from '../../components/icons';
 import { useTheme, ThemePreference } from '../../contexts/ThemeContext';
 import { v2 } from '../../theme/v2Tokens';
 import * as i18n from '../../i18n/index.ts';

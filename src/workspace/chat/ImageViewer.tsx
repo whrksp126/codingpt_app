@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, View, Text, Image, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView, Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } from 'react-native-reanimated';
-import { X } from 'phosphor-react-native';
+import { X } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import IconButton from '../../components/ui/IconButton';

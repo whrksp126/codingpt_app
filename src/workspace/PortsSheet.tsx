@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
-import { Globe, Plus } from 'phosphor-react-native';
+import { Globe, Plus } from '../components/icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { haptic } from '../animations/haptics';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Text, View, StyleSheet } from 'react-native';
-import { Check } from 'phosphor-react-native';
-import { IconProps } from 'phosphor-react-native';
+import { Check } from '../icons';
+import { IconProps } from '../icons';
 import { v2Colors, v2Radius, v2Font } from '../../theme/v2Tokens';
 import { useThemedStyles } from '../../theme/useThemedStyles';
 import PressableScale from './PressableScale';

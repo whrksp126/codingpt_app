@@ -6,7 +6,7 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useMemo, useRef } from 'react';
 import { View, Keyboard, Platform } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { CaretDown } from 'phosphor-react-native';
+import { CaretDown } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import { IconButton } from '../../components/ui';
 import * as i18n from '../../i18n/index.ts';

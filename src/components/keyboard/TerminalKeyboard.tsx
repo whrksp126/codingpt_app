@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, Animated, Keyboard, BackHandler, useWindowDimensions } from 'react-native';
-import { Keyboard as KeyboardIcon } from 'phosphor-react-native';
+import { Keyboard as KeyboardIcon } from '../icons';
 
 import { haptic } from '../../animations/haptics';
 import KeyButton, { POPUP_CELL, type PopupInfo } from '../module/ide/KeyButton';

@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { Lock } from 'phosphor-react-native';
+import { Lock } from '../../components/icons';
 
 import Heatmap from '../../components/Heatmap';
 import AchievementDetailModal, { AchievementDetail } from '../../components/Modal/AchievementDetailModal';

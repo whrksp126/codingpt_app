@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SPRING_SOFT } from '../../animations/presets';
+import { useModalFrame } from '../ui/modalFrame';
 import { v2 } from '../../theme/v2Tokens';
 
 const C = v2.colors;
@@ -48,6 +49,7 @@ const V2Sheet: React.FC<Props> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const [mounted, setMounted] = useState(visible);
+  const { root, ready, kbPad } = useModalFrame(mounted);
   const translateY = useSharedValue(HIDDEN);
   const overlay = useSharedValue(0);
 
@@ -56,8 +58,7 @@ const V2Sheet: React.FC<Props> = ({
       setMounted(true);
       translateY.value = HIDDEN;
       overlay.value = 0;
-      translateY.value = withSpring(0, SPRING_SOFT);
-      overlay.value = withTiming(1, { duration: 220 });
+      if (ready) { translateY.value = withSpring(0, SPRING_SOFT); overlay.value = withTiming(1, { duration: 220 }); }
     } else {
       overlay.value = withTiming(0, { duration: 180 });
       translateY.value = withTiming(
@@ -66,7 +67,7 @@ const V2Sheet: React.FC<Props> = ({
         (fin) => { if (fin) runOnJS(setMounted)(false); },
       );
     }
-  }, [visible, translateY, overlay]);
+  }, [visible, ready, translateY, overlay]);
 
   const startY = useSharedValue(0);
   const pan = Gesture.Pan()
@@ -91,7 +92,7 @@ const V2Sheet: React.FC<Props> = ({
       onRequestClose={dismissable ? onClose : undefined}
     >
       <GestureHandlerRootView style={{ flex: 1 }}>
-        <View style={styles.wrapper}>
+        <View {...root} style={[styles.wrapper, kbPad > 0 && { paddingBottom: kbPad }]}>
           <Animated.View style={[styles.overlay, { backgroundColor: C.scrim }, overlayStyle]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={dismissable ? onClose : undefined} />
           </Animated.View>

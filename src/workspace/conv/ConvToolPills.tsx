@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
-import { Check, CaretDown } from 'phosphor-react-native';
+import { Check, CaretDown } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { useTheme } from '../../contexts/ThemeContext';

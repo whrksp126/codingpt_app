@@ -18,7 +18,7 @@ import type { ConvFrame, ConvOpenResult, ConvEvent, Thread } from '../workspace/
 export const CONV_CAP = 'conv.v1';
 
 /** back 릴레이 타임아웃(§8). 클라 HTTP 타임아웃은 이 값 + 5초 — back 의 TIMEOUT 이 먼저 도착해야 사유가 code 로 온다. */
-const SLOW = new Set(['conv.create', 'conv.send', 'conv.open', 'conv.adopt', 'conv.toTerminal', 'conv.file']);
+const SLOW = new Set(['conv.create', 'conv.send', 'conv.queue', 'conv.open', 'conv.adopt', 'conv.toTerminal', 'conv.file']);
 const CLIENT_MARGIN_MS = 5000;
 export function convTimeoutMs(method: string): number {
   return (SLOW.has(method) ? 30000 : 15000) + CLIENT_MARGIN_MS;
@@ -116,10 +116,10 @@ export const since = (host: number | null, threadId: string, sinceSeq: number) =
   convRpc<ConvOpenResult>('conv.since', { threadId, sinceSeq }, host);
 export const before = (host: number | null, threadId: string, beforeSeq: number, limit?: number) =>
   convRpc<{ events: ConvEvent[]; floorSeq: number; more?: boolean }>('conv.before', { threadId, beforeSeq, ...(limit ? { limit } : {}) }, host);
-export const send = (host: number | null, p: { threadId: string; clientId: string; text: string; attachments?: unknown[] }) =>
+export const send = (host: number | null, p: { threadId: string; clientId: string; text: string; attachments?: unknown[]; hold?: boolean }) =>
   // ★ `{ok:false, status:'failed', code}` 도 **정상 응답(200)**이다(§4.1) — 에이전트에 전달하지 않고 거절한 것
   //   (터미널에서만 쓸 수 있는 명령 등). 던지지 않고 그대로 돌려준다: 화면은 실패 버블이 아니라 안내를 그린다.
-  convRpc<{ ok: boolean; status: 'sent' | 'queued' | 'failed'; seq?: number; code?: string }>('conv.send', p as Record<string, unknown>, host);
+  convRpc<{ ok: boolean; status: 'sent' | 'queued' | 'held' | 'failed'; seq?: number; code?: string }>('conv.send', p as Record<string, unknown>, host);
 export const respond = (host: number | null, p: {
   threadId: string; reqId: string; decision: 'allow' | 'deny' | 'answer';
   always?: boolean; message?: string; answers?: Record<string, string | string[]>; by?: string;
@@ -128,6 +128,12 @@ export const interrupt = (host: number | null, threadId: string) =>
   convRpc<{ ok: boolean; interrupted: boolean; code?: string }>('conv.interrupt', { threadId }, host);
 export const continueCut = (host: number | null, threadId: string) =>
   convRpc<{ ok: boolean; status?: string; code?: string }>('conv.continue', { threadId }, host);
+export type UsageAgent = { agent: string; at: number; limits: { id: string; label: string; pct: number; resetsAt: number | null }[] };
+/** 그 PC 의 구독 사용량(구 데몬은 없는 명령 — 호출부가 실패를 안내로 그린다). */
+export const usage = (host: number | null) => convRpc<{ agents: UsageAgent[] }>('conv.usage', {}, host);
+/** 대기열 조작 — now=지금 끼워넣기, remove=빼기. */
+export const queue = (host: number | null, p: { threadId: string; clientId: string; action: 'now' | 'remove' }) =>
+  convRpc<{ ok: boolean; status?: string; code?: string }>('conv.queue', p, host);
 export const dismissCut = (host: number | null, threadId: string) =>
   convRpc<{ ok: boolean }>('conv.dismissCut', { threadId }, host);
 export const set = (host: number | null, threadId: string, p: { mode?: string; model?: string; effort?: string; title?: string }) =>
@@ -226,7 +232,7 @@ export function _resetConvCapsForTest(): void { convCapsCache.clear(); }
 
 export default {
   CONV_CAP, convRpc, convTimeoutMs, toConvError,
-  caps, list, create, open, since, before, send, respond, interrupt, continueCut, dismissCut, set, stop, remove, detail, file, commands, toTerminal, adopt,
+  caps, list, create, open, since, before, send, respond, interrupt, continueCut, dismissCut, queue, usage, set, stop, remove, detail, file, commands, toTerminal, adopt,
   peekConvCaps, subscribeConvCaps, loadConvCaps,
   addConvEventListener, dispatchConvEvent, convListenerCount,
   hostSupportsConv, serverDisabledConv, serverForwardsLaunchArgs, refreshHostCaps, subscribeHostCaps, capsLoaded,

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
-import { Folder, File as FileIcon, Check, CaretRight } from 'phosphor-react-native';
+import { Folder, File as FileIcon, Check, CaretRight } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import daemonService from '../../services/daemonService';

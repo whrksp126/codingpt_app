@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, ActivityIndicator } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { ChatCircle, TerminalWindow, Plus, X, Trash } from 'phosphor-react-native';
+import { ChatCircle, TerminalWindow, Plus, X, Trash } from '../../components/icons';
 
 import { v2, tint } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';

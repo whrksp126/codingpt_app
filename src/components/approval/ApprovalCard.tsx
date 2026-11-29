@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, ActivityIndicator } from 'react-native';
-import { Desktop, Clock, WarningCircle } from 'phosphor-react-native';
+import { Desktop, Clock, WarningCircle } from '../icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../ui/PressableScale';

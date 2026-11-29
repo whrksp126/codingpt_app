@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Dimensions, BackHandler } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
-import { List, ArrowLeft, GearSix } from 'phosphor-react-native';
+import { List, ArrowLeft, GearSix } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { useMyInfo } from '../contexts/MyInfoContext';

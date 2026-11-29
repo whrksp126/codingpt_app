@@ -8,7 +8,7 @@
 
 import React, { useEffect, useRef } from 'react';
 import { View, Text, Animated, Easing, ActivityIndicator } from 'react-native';
-import { TerminalWindow } from 'phosphor-react-native';
+import { TerminalWindow } from '../../components/icons';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import Button, { type ButtonVariant } from '../../components/ui/Button';

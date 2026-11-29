@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import KeyTextInput from './keyboard/KeyTextInput';
-import { Cloud, FolderPlus, ArrowUp, Check, X } from 'phosphor-react-native';
+import { Cloud, FolderPlus, ArrowUp, Check, X } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { Sheet, PressableRow, IconButton, Button, buttonLabelColor } from './ui';

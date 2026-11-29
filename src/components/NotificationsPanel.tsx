@@ -1,3 +1,4 @@
+import { closeHome } from '../workspace/home/homeUi';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, withTiming } from 'react-native-reanimated';
@@ -106,6 +107,7 @@ export default function NotificationsPanel() {
     // 기기 승인 알림(기능2)은 워크스페이스가 없다 — 승인 시트를 펼치는 것이 목적지다.
     const w = S.workspaces.find((x) => x.id === n.workspaceId || (!!n.cwd && x.localPath === n.cwd));
     if (!w) { if (drawerOpen) closeDrawer(); return; }
+    closeHome();
     //  에이전트 PC 개입 요청 — 목적지는 터미널이 아니라 **에이전트 PC 화면**이다(PC sidebar.js 와 같은 규칙).
     //   emulatorOpen 은 이미 열린 pane/탭을 찾아 기기를 바꿔 끼우고, 없으면 새로 연다.
     if (n.kind === 'desktop_handoff' && w.localPath) {

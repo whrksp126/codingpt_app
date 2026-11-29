@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, Pressable, ScrollView, TextInput, ActivityIndicator } from 'react-native';
-import { CaretLeft, CaretRight, ChatCircle, X } from 'phosphor-react-native';
+import { CaretLeft, CaretRight, ChatCircle, X } from '../../components/icons';
 
 import { v2, tint } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';

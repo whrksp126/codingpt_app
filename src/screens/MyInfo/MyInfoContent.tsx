@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Pressable } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { CaretRight, Gauge, CreditCard, Plugs, GraduationCap, Books } from 'phosphor-react-native';
+import { CaretRight, Gauge, CreditCard, Plugs, GraduationCap, Books } from '../../components/icons';
 
 import { Chip } from '../../components/v2/primitives';
 import { v2 } from '../../theme/v2Tokens';

@@ -3,7 +3,7 @@ import { View, Text, ActivityIndicator, Image, Linking, Pressable, Dimensions, B
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { InAppBrowser } from 'react-native-inappbrowser-reborn';
-import { ArrowLeft, GithubLogo } from 'phosphor-react-native';
+import { ArrowLeft, GithubLogo } from '../icons';
 import githubService, { GithubStatus } from '../../services/githubService';
 import { useAppAlert } from '../../hooks/useAppAlert';
 import { v2 } from '../../theme/v2Tokens';
