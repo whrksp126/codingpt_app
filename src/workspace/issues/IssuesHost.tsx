@@ -34,6 +34,10 @@ import {
 } from '../../services/issueService';
 import { openTasksDashboard, openTaskTerminal } from '../tasks/tasksUi';
 import { useIssuesOpen, closeIssues, setIssuesBackHandler, takePendingIssue } from './issuesUi';
+import { START_ERR } from '../start/startModel';
+import { LinearIssueSheet, LinearStatusSheet } from '../start/LinearSheet';
+import { CheckRow } from '../start/StartFields';
+import { hostHasStart } from '../start/startApi';
 import { useIssueBucket, refreshIssues, patchIssue } from './useIssues';
 import { STATUSES, filterIssues, groupByStatus, sortIssues, sortTable, sourceOptions } from './issuesModel';
 import { createAutosaver, normFields, displayTitle, workspaceOptions, SAVE_DELAY_EXT_MS, type Autosaver, type SaveFields, type SaveKey, type SaveStatus } from './issuesAutosave';
@@ -45,7 +49,7 @@ const PRI_TEXT: Record<string, string> = { none: '없음', low: '낮음', medium
 const SRC_TEXT: Record<string, string> = { all: '전체 출처', codingpt: 'CodingPT', github: 'GitHub', gitlab: 'GitLab', linear: 'Linear', jira: 'Jira', notion: 'Notion' };
 // 시작 방식 — "작업"은 Tasks 항목 이름이라(2026-10-23) 방식은 "어디서·어떻게" 로 부른다(PC issues-view.js 와 같은 말).
 const MODE_TEXT: Record<string, string> = { task: '새 브랜치에서', terminal: '지금 폴더에서', orch: '여러 에이전트로 나눠서' };
-const ERR_TEXT: Record<string, string> = { GH_AUTH: 'GitHub 로그인이 필요해요(gh auth login)', GH_MISSING: 'gh 가 설치되어 있지 않아요', ISSUES_DISABLED: '이 저장소는 이슈를 쓰지 않아요',
+const ERR_TEXT: Record<string, string> = { ...(START_ERR as Record<string, string>), GH_AUTH: 'GitHub 로그인이 필요해요(gh auth login)', GH_MISSING: 'gh 가 설치되어 있지 않아요', ISSUES_DISABLED: '이 저장소는 이슈를 쓰지 않아요',
   NOT_GITHUB: 'GitHub 저장소가 아니에요', DAEMON_OFFLINE: 'PC 가 연결되어 있지 않아요', START_FAILED: '시작하지 못했어요', TOO_LARGE: '파일이 너무 커요',
   NEEDS_PC_UPDATE: 'PC 앱을 업데이트해 주세요' };
 const errText = (code: unknown) => t(ERR_TEXT[String(code || '')] || '문제가 생겼어요. 다시 시도해 주세요');
@@ -83,6 +87,7 @@ export default function IssuesHost() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<{ key: string; dir: number }>({ key: 'updatedAt', dir: -1 });
   const [pick, setPick] = useState<Pick>(null);
+  const [linStat, setLinStat] = useState(false);
   const [sel, setSel] = useState<{ id: string | null } | null>(null);   // 상세 — id null = 새 이슈
   const [toast, setToast] = useState<string | null>(null);
   const say = useCallback((m: string) => { setToast(m); setTimeout(() => setToast((c) => (c === m ? null : c)), 2400); }, []);
@@ -151,6 +156,8 @@ export default function IssuesHost() {
         <IconButton onPress={isWide ? toggleDocked : openDrawer} accessibilityLabel="Tasks" size={38}><SidebarSimple size={20} color={C.text2} /></IconButton>
       ) : <View style={{ width: 6 }} />}
       <Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: v2.font.size.h2, fontWeight: '600' }}>Tasks</Text>
+      {hostHasStart(host) ? <PressableScale onPress={() => setLinStat(true)} accessibilityRole="button" style={{ height: 34, paddingHorizontal: 10, justifyContent: 'center' }}><Text style={{ color: C.text2, fontSize: 13 }}>Linear</Text></PressableScale> : null}
+      <LinearStatusSheet visible={linStat} host={host} onClose={() => setLinStat(false)} onChanged={() => { void refreshIssues(host, true); }} />
       <IconButton onPress={() => { void refreshIssues(host, true); }} accessibilityLabel={t('새로고침')} size={38}><ArrowsClockwise size={19} color={C.text2} /></IconButton>
       <IconButton onPress={() => setSel({ id: null })} accessibilityLabel={t('새 작업')} size={38}><Plus size={20} color={C.text2} /></IconButton>
     </View>
@@ -395,6 +402,8 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
     boot.current = { base, init: carry ? normFields({ ...base, ...carry }) : base, carried: !!carry };
   }
   const init = boot.current.init;
+  const [linOpen, setLinOpen] = useState(false);
+  const [mark, setMark] = useState(false);
   const [title, setTitle] = useState(init.title);
   const [body, setBody] = useState(init.body);
   const [status, setStatus] = useState<IssueStatus>(init.status as IssueStatus);
@@ -530,7 +539,7 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
       //  방금 고친 글로 시작해야 한다 — 먼저 끝까지 저장한다(화면은 그대로).
       const s1 = await saver.flush();
       if (!s1.ok || !s1.id) { say(errText('')); return; }
-      const r = await startIssue(host, s1.id, mode, agent, at);
+      const r = await startIssue(host, s1.id, mode, agent, at, mark);
       if (r?.issue) patchIssue(host, r.issue);
       say(t('시작했어요'));
       setStartOpen(false);
@@ -601,7 +610,8 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
           {chip(t('상태'), t(ST_TEXT[status]), () => pick({ title: t('상태'), value: status, options: STATUSES.map((v) => ({ v, label: t(ST_TEXT[v]) })), onPick: pickSet(setStatus) }))}
           {chip(t('우선순위'), t(PRI_TEXT[priority]), () => pick({ title: t('우선순위'), value: priority, options: PRIS.map((v) => ({ v, label: t(PRI_TEXT[v]) })), onPick: pickSet(setPriority) }), priority === 'none')}
           {chip(t('워크스페이스'), cwd ? (opts.find((w) => w.cwd === cwd)?.label || cwd.split('/').pop() || cwd) : t('정하지 않음'),
-            ext ? null : () => pick({ title: t('워크스페이스'), value: cwd, options: [{ v: '', label: t('정하지 않음') }, ...opts.map((w) => ({ v: w.cwd, label: w.label }))], onPick: pickSet(setCwd) }), !cwd)}
+            ext && !issue?.linId ? null : () => pick({ title: t('워크스페이스'), value: cwd, options: [{ v: '', label: t('정하지 않음') }, ...opts.map((w) => ({ v: w.cwd, label: w.label }))], onPick: pickSet(setCwd) }), !cwd)}
+          {issue?.linId ? chip('Linear', issue.stateName || t('상태'), () => afterKeyboard(() => setLinOpen(true))) : null}
           {ext ? null : chip(t('라벨'), labels.trim() || t('없음'), () => afterKeyboard(() => setLabelOpen(true)), !labels.trim())}
         </ScrollView>
         {files.length || busy === 'attach' ? (
@@ -653,6 +663,7 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
               ))}
             </View>
           </View>
+          {issue?.linId ? <CheckRow label={t('Linear 상태를 진행 중으로')} on={mark} onPress={() => setMark((v) => !v)} /> : null}
           <Button label={t('시작')} variant="primary" busy={busy === 'start'} disabled={!!busy} onPress={() => { void start(); }} />
           {live?.link ? (
             <Button label={t('진행 중인 일 보기')} variant="ghost" onPress={() => { setStartOpen(false); onStarted({ taskId: live.link?.taskId || null, tid: live.link?.tid ?? null, cwd: live.link?.cwd || live.cwd }); }} />
@@ -660,6 +671,7 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
           {canGh ? <Button label={t('GitHub 이슈로 만들기')} variant="ghost" busy={busy === 'gh'} disabled={!!busy} onPress={() => { void toGithub(); }} /> : null}
         </View>
       </Sheet>
+      {issue?.linId ? <LinearIssueSheet visible={linOpen} host={host} linId={issue.linId} onClose={() => setLinOpen(false)} onChanged={() => { void refreshIssues(host, true); }} /> : null}
       <Sheet visible={labelOpen} onClose={() => { setLabelOpen(false); onBlurOf('labels')(); }} title={t('라벨')}>
         <TextInput value={labels} onChangeText={setLabels} onFocus={onFocusOf('labels')} placeholder={t('쉼표로 구분')} placeholderTextColor={C.textDim} autoCapitalize="none" autoFocus
           returnKeyType="done" onSubmitEditing={() => { setLabelOpen(false); onBlurOf('labels')(); }}

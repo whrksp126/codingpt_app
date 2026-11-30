@@ -89,6 +89,9 @@ export interface Run {
   error: TaskErrorInfo | null;
   cleanup?: { worktreeRemoved?: boolean; branchDeleted?: boolean; workspaceDeleted?: boolean; recoveryRef?: string; at?: number } | null;
   followup?: RunFollowup | null;
+  /** 시작 단계·셋업(start.v1). 구 데몬에는 없다. */
+  steps?: { id: 'fetch' | 'create' | 'setup' | 'agent'; state: string; startedAt: number; endedAt: number | null }[] | null;
+  setup?: { state: string; origin?: string | null; code?: number | null; hash?: string | null } | null;
   createdAt: number; updatedAt: number;
 }
 export type RunLite = Run;
@@ -148,12 +151,14 @@ export const TASK_RPC_TIMEOUTS: Record<string, number> = {
   'git.repo.ignore': 20000, 'git.repo.generate': 20000, 'git.repo.pr': 35000, 'git.repo.pr.check': 35000, 'git.repo.pr.create': 20000,
   'git.repo.pr.action': 20000, 'git.repo.pr.thread': 20000, 'git.repo.agentText': 35000, 'git.note.list': 15000, 'git.note.save': 15000,
   'git.note.remove': 15000, 'git.note.text': 15000,
+  // 일 시작(start-work.js·linear.js)
+  'task.sources': 30000, 'task.setup.get': 15000, 'task.setup.save': 15000, 'task.run.setup': 15000, 'task.run.log': 15000, 'task.quick.list': 15000, 'task.quick.save': 15000, 'task.quick.remove': 15000, 'task.quick.run': 30000, 'task.linear.status': 15000, 'task.linear.detail': 20000, 'task.linear.update': 20000, 'task.linear.comment': 20000, 'task.linear.scope': 15000,
 };
 const CLIENT_MARGIN_MS = 5000;
 
 /** 읽기 메서드 — 실패 시 1회 재시도가 허용된다(설계 §3.2). 변이는 절대 자동 재시도하지 않는다. */
 export const TASK_READ_METHODS = new Set([
-  'task.list', 'task.get', 'task.diff', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
+  'task.list', 'task.get', 'task.diff', 'task.sources', 'task.setup.get', 'task.run.log', 'task.quick.list', 'task.linear.status', 'task.linear.detail', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
   'git.repo.state', 'git.repo.diff', 'git.repo.log', 'git.repo.commit.show', 'git.repo.branches', 'git.repo.stashes', 'git.repo.blob', 'git.repo.op', 'git.repo.pr', 'git.repo.pr.check', 'git.repo.agentText', 'git.note.list', 'git.note.text',
 ]);
 
@@ -374,6 +379,9 @@ export const createTask = (host: number, p: {
   agents: { id: string; count: number }[]; copyEnv?: boolean; fetch?: boolean; workspaceId?: string | null;
   /** 한 줄 지시로 만든 작업(automation-design.md §3.1 6) — 데몬이 task.origin 으로 저장한다. 구 데몬은 무시. */
   origin?: { kind: 'dispatch'; planId: string };
+  /** 일 시작(start.v1) — 구 데몬은 무시한다. */
+  source?: { kind: 'pr'; number: number } | { kind: 'issue'; id: string; key?: string; title?: string; url?: string | null; provider?: string; markStarted?: boolean };
+  blank?: boolean; branch?: string; setup?: 'run' | 'skip';
 }) => taskRpc<{ task: TaskLite }>('task.create', p as unknown as Record<string, unknown>, host);
 export const resendPrompt = (host: number, taskId: string, runId: string, text?: string) =>
   taskRpc<{ ok: boolean; delivered: boolean }>('task.run.prompt', { taskId, runId, ...(text ? { text } : {}) }, host);

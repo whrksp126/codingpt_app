@@ -29,6 +29,9 @@ import { Btn, SheetFrame } from './TaskCard';
 import { closeNewTask, getTasksUi, openTasksDashboard, subscribeTasksUi } from './tasksUi';
 import { useOverlayLayer, type OverlayLayer } from '../../components/modalLayer';
 import { refreshHost } from './useTasks';
+import { CheckRow, SetupField, SourceField, inputStyle, type Picked } from '../start/StartFields';
+import { hostHasStart, issueStartInfo, type SourceKind } from '../start/startApi';
+import * as i18n from '../../i18n/index.ts';
 
 const TX = tx(TASKS_TEXT);
 const TASK_AGENTS = ['claude', 'codex', 'gemini'];
@@ -70,7 +73,17 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
   const [fetchFirst, setFetchFirst] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [opId] = useState(() => taskService.newOpId());
+  const [opId, setOpId] = useState(() => taskService.newOpId());
+  // 시작점·셋업(묶음 D) — 구 데몬이면 칸이 없고, 보내지도 않는다.
+  const [kind, setKind] = useState<SourceKind>('none');
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [mark, setMark] = useState(false);
+  const [autoPrompt, setAutoPrompt] = useState('');
+  const [taskName, setTaskName] = useState('');
+  const [branchName, setBranchName] = useState('');
+  const [setup, setSetup] = useState({ on: true, known: false });
+  const [more, setMore] = useState(false);
+  const [made, setMade] = useState(0);
   const [promptFocused, setPromptFocused] = useState(false);
   const mic = useMicDictation(prompt, setPrompt, 60000);
 
@@ -125,11 +138,23 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
     return () => { alive = false; };
   }, [host]);
 
+  const startOk = hostHasStart(host) === true;
+  const dropSource = useCallback(() => { setPicked(null); setPrompt((p) => (p === autoPrompt ? '' : p)); setAutoPrompt(''); }, [autoPrompt]);
+  useEffect(() => { setKind('none'); setPicked(null); }, [host, repo?.localPath]);
+  const onPickSource = (p: Picked | null) => {
+    if (!p) { dropSource(); return; }
+    setPicked(p);
+    const fill = (text: string) => { setPrompt((cur) => (!cur.trim() || cur === autoPrompt ? text : cur)); setAutoPrompt(text); };
+    if (p.kind === 'branch') { setBase(p.item.name || null); return; }
+    if (p.kind === 'pr') { fill(`${i18n.t('이 PR 을 이어서 작업해 주세요')}: ${p.item.url}\n\n`); return; }
+    if (host == null || !repo?.localPath || !p.item.id) return;
+    issueStartInfo(host, repo.localPath, p.item.id).then((r) => fill(r.item.prompt)).catch(() => fill(`${p.label}${p.item.url ? `\n${p.item.url}` : ''}`));
+  };
   const totalRuns = Object.values(pick).reduce((n, v) => n + v, 0);
   const bytes = utf8Bytes(prompt);
   const capsOk = taskService.hostSupportsTasks(host);
-  const canStart = !busy && host != null && !!repo?.localPath && !!base && prompt.trim().length > 0
-    && bytes <= PROMPT_MAX_BYTES && totalRuns > 0 && totalRuns <= MAX_RUNS && capsOk !== false;
+  const canStart = !busy && host != null && !!repo?.localPath && (!!base || picked?.kind === 'pr') && (prompt.trim().length > 0 || startOk)
+    && bytes <= PROMPT_MAX_BYTES && (kind === 'none' || !!picked) && totalRuns > 0 && totalRuns <= MAX_RUNS && capsOk !== false;
 
   const toggleAgent = (id: string) => {
     setPick((p) => {
@@ -149,24 +174,36 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
   };
 
   const start = useCallback(async () => {
-    if (!canStart || host == null || !repo?.localPath || !base) return;
+    if (!canStart || host == null || !repo?.localPath) return;
     mic.stopMic();
     setBusy(true); setErr(null);
     try {
       const r = await taskService.createTask(host, {
-        opId, repo: repo.localPath, base, prompt,
+        opId, repo: repo.localPath, base: base || '', prompt,
+        ...(startOk ? {
+          ...(picked?.kind === 'pr' ? { source: { kind: 'pr' as const, number: Number(picked.item.number) } } : {}),
+          ...(picked?.kind === 'issue' ? { source: { kind: 'issue' as const, id: String(picked.item.id), key: picked.item.key, title: picked.item.title, url: picked.item.url, provider: picked.item.provider, markStarted: picked.item.provider === 'linear' && mark } } : {}),
+          ...(prompt.trim() ? {} : { blank: true }),
+          ...(taskName.trim() ? { title: taskName.trim() } : picked && picked.kind !== 'branch' ? { title: picked.label.slice(0, 120) } : {}),
+          ...(branchName.trim() && totalRuns === 1 ? { branch: branchName.trim() } : {}),
+          ...(setup.known ? { setup: setup.on ? 'run' as const : 'skip' as const } : {}),
+        } : {}),
         agents: Object.entries(pick).map(([id, count]) => ({ id, count })),
         copyEnv, fetch: fetchFirst, workspaceId: repo.id,
       });
-      closeNewTask();
       void refreshHost(host);
+      if (more) {
+        setMade((n) => n + 1); setOpId(taskService.newOpId()); setPrompt(''); setAutoPrompt(''); setPicked(null); setTaskName(''); setBranchName('');
+        return;
+      }
+      closeNewTask();
       openTasksDashboard(r?.task?.id ? { taskId: r.task.id, host } : null);
     } catch (e: any) {
       setErr(e instanceof TaskRpcError ? e.code : String(e?.code || 'GH_ERROR'));
     } finally {
       setBusy(false);
     }
-  }, [canStart, host, repo, base, prompt, pick, copyEnv, fetchFirst, opId, mic]);
+  }, [canStart, host, repo, base, prompt, pick, copyEnv, fetchFirst, opId, mic, startOk, picked, mark, taskName, branchName, totalRuns, setup, more]);
 
   const hostRow = (runners || []).find((r) => r.deviceId === host) || null;
   const label = (s: string) => <Text style={{ color: C.textDim, fontSize: 11.5, fontWeight: '700', marginBottom: 6, marginTop: 12 }}>{s}</Text>;
@@ -203,10 +240,18 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
               {repos.map((w) => chip(w.id, S.wsDisplayName(w), w.id === wsId, () => setWsId(w.id)))}
             </ScrollView>
 
-            {label(TX.base)}
+            {startOk && host != null && repo?.localPath ? (
+              <>
+                {label(i18n.t('시작점'))}
+                <SourceField host={host} repo={repo.localPath} kind={kind} picked={picked} mark={mark}
+                  onKind={(k) => { dropSource(); setKind(k); }} onPick={onPickSource} onMark={setMark} />
+              </>
+            ) : null}
+
+            {picked?.kind === 'pr' ? null : label(TX.base)}
             {branchErr ? <Text style={{ color: C.text2, fontSize: 12.5 }}>{taskErrorText(TX, branchErr)}</Text>
               : !branches && repo ? <ActivityIndicator color={C.text3} style={{ alignSelf: 'flex-start' }} /> : null}
-            {branches ? (
+            {branches && picked?.kind !== 'pr' ? (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
                 {branches.branches.map((b) => chip(b.name, b.name, b.name === base, () => setBase(b.name)))}
               </ScrollView>
@@ -272,6 +317,13 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
               </View>
             )}
 
+            {startOk && host != null && repo?.localPath ? (
+              <>
+                {label(i18n.t('셋업'))}
+                <SetupField host={host} repo={repo.localPath} on={setup.on} onChange={(on, known) => setSetup({ on, known })} />
+              </>
+            ) : null}
+
             <PressableScale scaleTo={0.98} onPress={() => setAdvanced((v) => !v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}>
               <CaretRight size={12} color={C.textDim} style={{ transform: [{ rotate: advanced ? '90deg' : '0deg' }] }} />
               <Text style={{ color: C.textDim, fontSize: 12, fontWeight: '700' }}>{TX.advanced}</Text>
@@ -280,16 +332,24 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
               <View style={{ gap: 8, marginTop: 8 }}>
                 <Check label={TX.copyEnv} on={copyEnv} onPress={() => setCopyEnv((v) => !v)} />
                 <Check label={TX.fetchFirst} on={fetchFirst} onPress={() => setFetchFirst((v) => !v)} />
+                {startOk ? (
+                  <>
+                    <TextInput value={taskName} onChangeText={setTaskName} maxLength={120} placeholder={i18n.t('작업 이름 (비우면 첫 지시에서 따 와요)')} placeholderTextColor={C.textDim} style={inputStyle()} />
+                    <TextInput value={branchName} onChangeText={setBranchName} editable={totalRuns === 1} autoCapitalize="none" autoCorrect={false} placeholder={i18n.t('새 브랜치 이름 (비우면 자동)')} placeholderTextColor={C.textDim} style={inputStyle()} />
+                  </>
+                ) : null}
               </View>
             ) : null}
           </>
         ) : null}
+        {startOk ? <View style={{ marginTop: 8 }}><CheckRow label={i18n.t('시작한 뒤 하나 더 만들기')} on={more} onPress={() => setMore((v) => !v)} /></View> : null}
+        {made ? <Text style={{ color: C.textDim, fontSize: 12.5 }}>{i18n.t('작업 {n}개를 시작했어요', { n: made })}</Text> : null}
         {err ? <Text style={{ color: C.error, fontSize: 12.5, marginTop: 10 }}>{taskErrorText(TX, err)}</Text> : null}
       </ScrollView>
 
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 12 }}>
         <Btn label={TX.cancel} onPress={closeNewTask} />
-        <Btn label={TX.start} kind="primary" onPress={() => { void start(); }} disabled={!canStart} busy={busy} />
+        <Btn label={startOk && !prompt.trim() ? i18n.t('지시 없이 시작') : TX.start} kind="primary" onPress={() => { void start(); }} disabled={!canStart} busy={busy} />
       </View>
 
       <PcPickerSheet

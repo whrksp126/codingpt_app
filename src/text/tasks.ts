@@ -4,6 +4,7 @@
 //   한쪽만 고치면 같은 에러가 기기마다 다른 말을 한다(i18n-crossimpl 이 원문 존재를 대조한다).
 //  값에 문장 조립을 넣지 않는다 — 수·이름이 들어가는 문구는 **함수 값**이다(어순이 언어마다 다르다).
 //  "PC"·"base"·머지 방식 이름처럼 한국어가 없는 원문은 번역 대상이 아니다(모든 언어에서 같은 표기).
+import { START_ERR } from '../workspace/start/startModel';
 import type { Dict } from './index';
 import * as i18n from '../i18n/index.ts';
 import { tx } from './index.ts';
@@ -308,6 +309,7 @@ const LOCAL_ERROR_KEY: Record<string, keyof TasksText> = {
  */
 export function taskErrorText(TX: TasksText, code: string | null | undefined, vars?: { base?: string }): string {
   const c = String(code || '');
+  if ((START_ERR as Record<string, string>)[c]) return i18n.t((START_ERR as Record<string, string>)[c]);
   const key = ERROR_KEY[c] || AUTO_ERROR_KEY[c] || LOCAL_ERROR_KEY[c] || 'errGeneric';
   // 자동화 계열 키는 AUTO_TEXT 사전에 산다(한 ERROR_KEY 표 — PC 와 같은 객체).
   const v = (key in (TX as object) ? (TX as any)[key] : (tx(AUTO_TEXT) as any)[key]) as unknown;

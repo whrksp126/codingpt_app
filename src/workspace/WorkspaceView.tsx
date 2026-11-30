@@ -28,6 +28,9 @@ import AddTerminalMenu from './AddTerminalMenu';
 import AddSurfaceSheet from './AddSurfaceSheet';
 import { openGit, gitTargetOf } from './git/gitUi';
 import { MenuSheet, TextSheet, type MenuItem } from './git/GitSheets';
+import QuickSheet from './start/QuickSheet';
+import CrewStrip from './start/CrewStrip';
+import { hostHasStart } from './start/startApi';
 import { openVault } from './conv/convUi';
 import PortsSheet from './PortsSheet';
 import { openJump, setJumpWorkspace } from './jump/jumpUi';
@@ -762,6 +765,9 @@ export default function WorkspaceView() {
   }
 
   // ── 헤더 ⋯ (Orca MobileSessionHeaderMoreMenu + 탭 시트) — 파일·변경·체크·보관함·포트 + 지금 탭 ──
+  const [quick, setQuick] = useState<{ tid: number | null } | null>(null);
+  const crewLeaf: any = rt?.focusId ? T.findLeaf(rt.layout, rt.focusId) : null;
+  const crewTab: any = crewLeaf && crewLeaf.kind === 'terminal' ? crewLeaf.tabs[crewLeaf.active] : null;
   const openMore = () => {
     const w = wsRef.current; const r = rtRef.current;
     if (!w || !r) return;
@@ -783,6 +789,7 @@ export default function WorkspaceView() {
       { label: i18n.t('파일'), run: () => setTreeOpen(true) },
       ...(g ? [{ label: i18n.t('변경'), run: () => openGit(g) }, { label: i18n.t('체크와 리뷰'), hint: i18n.t('PR 검사·댓글'), run: () => openGit(g, 'pr') }, { label: i18n.t('세션 보관함'), hint: i18n.t('이 PC 의 모든 대화에서 찾고 이어 가기'), run: () => openVault(g) }] : []),
       { label: i18n.t('열린 포트'), run: () => setPortsSheet(true) },
+      ...(hostHasStart(w.hostDeviceId ?? null) ? [{ label: i18n.t('빠른 명령'), hint: i18n.t('저장한 명령·프롬프트 실행'), run: () => setQuick({ tid: tab && (!tab.kind || tab.kind === 'term') && typeof tab.win === 'number' ? tab.win : null }) }] : []),
       { label: i18n.t('새 탭'), run: () => setAddSheet(true) },
       ...(tab && tabs ? [
         null,
@@ -847,6 +854,8 @@ export default function WorkspaceView() {
         ) : null}
       </View>
 
+      {ws && rt ? <CrewStrip host={ws.hostDeviceId ?? null} cwd={ws.localPath || ''} tid={crewTab && typeof crewTab.win === 'number' ? crewTab.win : null} /> : null}
+      {ws && quick && ws.hostDeviceId != null ? <QuickSheet visible host={Number(ws.hostDeviceId)} cwd={ws.localPath || ''} tid={quick.tid} onClose={() => setQuick(null)} onOpened={(win) => S.focusTerminal(ws.id, win)} /> : null}
       {/* pane 그리드 — onTouchStart: 사용자 조작 신호(ui_activity, strong=1s 스로틀 → executor 즉시 이 기기로) */}
       <View style={{ flex: 1, flexDirection: 'row' }}>
       {ws && rt && treeOpen && isWide ? (

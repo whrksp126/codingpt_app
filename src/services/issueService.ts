@@ -12,6 +12,8 @@ export interface Issue {
   labels: string[]; cwd: string; source: { provider: string; url: string | null; repo: string | null };
   link: { mode: IssueMode; cwd: string; agent: string; taskId?: string | null; tid?: number | null; startedAt?: number } | null;
   attachments: IssueAttachment[]; createdAt: number; updatedAt: number;
+  /** Linear 이슈만(start.v1). */
+  linId?: string; stateName?: string; assignee?: string | null;
 }
 export interface IssueSource { provider: string; cwd: string | null; ok: boolean; error?: string | null }
 export interface IssueList { issues: Issue[]; sources: IssueSource[]; at?: number }
@@ -23,8 +25,8 @@ export const listIssues = (host: number, cwds: string[], fresh = false) => orchR
 export const createIssue = (host: number, f: IssueFields & { provider: string; draft?: boolean }) => orchRpc<{ issue: Issue }>('orch.issueCreate', f, host, T);
 export const updateIssue = (host: number, id: string, f: Partial<IssueFields>) => orchRpc<{ issue: Issue }>('orch.issueUpdate', { id, ...f }, host, T);
 export const deleteIssue = (host: number, id: string) => orchRpc('orch.issueDelete', { id }, host, T);
-export const startIssue = (host: number, id: string, mode: IssueMode, agent: string, cwd: string) =>
-  orchRpc<{ issue: Issue; started: { mode: IssueMode; taskId: string | null; tid: number | null; cwd: string } }>('orch.issueStart', { id, mode, agent, cwd }, host, 90000);
+export const startIssue = (host: number, id: string, mode: IssueMode, agent: string, cwd: string, markStarted = false) =>
+  orchRpc<{ issue: Issue; started: { mode: IssueMode; taskId: string | null; tid: number | null; cwd: string } }>('orch.issueStart', { id, mode, agent, cwd, ...(markStarted ? { markStarted } : {}) }, host, 90000);
 export const attachIssue = (host: number, id: string, path: string, attId: string, name?: string) =>
   orchRpc<{ issue: Issue }>('orch.issueAttach', { id, path, attId, ...(name ? { name } : {}) }, host, T);
 export const detachIssue = (host: number, id: string, attId: string) => orchRpc<{ issue: Issue }>('orch.issueDetach', { id, attId }, host, T);

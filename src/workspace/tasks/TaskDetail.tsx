@@ -11,6 +11,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, ScrollView, TextInput, Linking, ActivityIndicator } from 'react-native';
 import { DotsThree, CaretRight, CaretDown, CheckSquare, Square, Check as CheckIcon } from '../../components/icons';
+import StartSteps from '../start/StartSteps';
+import { setupStuck } from '../start/startModel';
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import PressableRow from '../../components/ui/PressableRow';
@@ -433,6 +435,7 @@ export default function TaskDetail({ host, taskId, initialRunId, initialView = '
 
               {/* PR 후속(automation-design.md §4) — 검사 실패·새 리뷰 코멘트. [고치기] 는 로그·코멘트를 이 run 의 에이전트에게
                   보낸다(자동 수정 없음). 에이전트가 이미 일하는 중이면 버튼을 막는다(§4.2 — working 은 사유를 끈다). */}
+              <StartSteps host={host} taskId={taskId} run={run} onChanged={() => refreshHost(host)} />
               <FollowupBlock run={run} busy={busy || !!run.op} canFix={hostSupportsAuto(host) === true}
                 onFix={(what) => { void runOp((opId) => taskService.fixRun(host, taskId, run.id, what, opId)); }}
                 onIgnore={(what) => { void taskService.dismissFollowup(host, taskId, run.id, what).catch(() => {}).finally(() => refreshHost(host)); }} />
@@ -441,11 +444,11 @@ export default function TaskDetail({ host, taskId, initialRunId, initialView = '
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
                 {approvalIds.length ? <Btn kind="primary" label={TX.answer} onPress={() => openApprovalCard(approvalIds[0])} /> : null}
                 {run.trustPending ? <Btn kind="primary" label={TX.trustContinue} onPress={() => { void taskService.trustRun(host, taskId, run.id).catch(() => {}).finally(() => refreshHost(host)); }} /> : null}
-                {run.state === 'failed' || run.agentGone || (run.state === 'running' && run.terminalAlive === false) || run.error?.code === 'OP_INTERRUPTED' ? (
+                {(run.state === 'failed' && !setupStuck(run)) || run.agentGone || (run.state === 'running' && run.terminalAlive === false) || run.error?.code === 'OP_INTERRUPTED' ? (
                   <Btn kind="primary" label={run.agentGone ? TX.relaunchAgent : run.terminalAlive === false ? TX.reopenTerminal : TX.reopen}
                     onPress={() => { void runOp((opId) => taskService.reopenRun(host, taskId, run.id, opId)); }} />
                 ) : null}
-                {run.error?.code === 'PROMPT_NOT_DELIVERED' || run.state === 'failed' ? (
+                {run.error?.code === 'PROMPT_NOT_DELIVERED' || (run.state === 'failed' && !setupStuck(run)) ? (
                   <Btn label={TX.resendPrompt} onPress={() => { void taskService.resendPrompt(host, taskId, run.id).catch(() => {}).finally(() => refreshHost(host)); }} />
                 ) : null}
                 {primaryBtn()}
