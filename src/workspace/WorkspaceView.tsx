@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { View, Text, Pressable, PanResponder, LayoutChangeEvent, useWindowDimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openHome } from './home/homeUi';
-import { SidebarSimple, House, Bell, MagnifyingGlass, Plus, ListBullets } from '../components/icons';
+import { SidebarSimple, House, Bell, Plus, ListBullets } from '../components/icons';
 import IdeBody from './IdeBody';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PressableScale from '../components/ui/PressableScale';
@@ -27,7 +27,7 @@ import { LinkBreak } from '../components/icons';
 import AddTerminalMenu from './AddTerminalMenu';
 import AddSurfaceSheet from './AddSurfaceSheet';
 import PortsSheet from './PortsSheet';
-import PaletteSheet, { type PaletteSurface } from './PaletteSheet';
+import { openJump, setJumpWorkspace } from './jump/jumpUi';
 import { commandById, commandForCombo } from '../palette/commands';
 import { bindings as shortcutBindings } from '../palette/shortcuts';
 import { requestSettingsSection } from '../components/SettingsModal';
@@ -165,7 +165,6 @@ export default function WorkspaceView() {
   // 명령 팔레트(2026-08-04) — 워크스페이스 단위(사용자 확정): 기본 모드가 파일 열기라 워크스페이스가
   //  없으면 보여줄 것이 없고, `>` 명령도 대부분 이 워크스페이스의 터미널·탭에서 벌어진다.
   //  그래서 버튼도 여기(추가 버튼들 옆)에 있고 사이드바 토글 줄이 아니다.
-  const [palette, setPalette] = useState(false);
 
   // ── pane/탭 드래그 상태 ── (그립 PanResponder 는 최초 cb 를 캡처하므로 콜백은 stable, 값은 ref/state)
   const dragMetaRef = useRef<DragMeta | null>(null);
@@ -499,57 +498,10 @@ export default function WorkspaceView() {
   //  · 절반이 최소 크기 이상인 축을 분할(둘 다 되면 긴 축): 가로=우측, 세로=아래.
   //  · 둘 다 부족하고 활성 pane 이 터미널 pane 이면 같은 영역에 탭으로 추가(혼합 탭 — IDE/웹뷰 포함).
   //  launchAgent: 'claude'|'codex'… — 터미널을 만든 뒤 그 에이전트를 실행(win 확정 시 PaneView 가 수행).
-  // 지금 활성 pane 에서 보고 있는 터미널 id — 팔레트가 "이 터미널에서" 하는 동작에 쓴다.
-  //  터미널 pane 이 아니거나 아직 win 이 안 잡힌 'new' 탭이면 null 이다.
-  const focusedTid = useCallback((): number | null => {
-    const rt2 = rtRef.current;
-    if (!rt2 || !rt2.layout) return null;
-    const focusId = rt2.focusId || T.firstLeafId(rt2.layout);
-    const leaf = focusId ? T.findLeaf(rt2.layout, focusId) : null;
-    if (!leaf || leaf.kind !== 'terminal') return null;
-    const tab = (leaf.tabs || [])[leaf.active];
-    return tab && typeof tab.win === 'number' ? tab.win : null;
-  }, []);
-
   // ── 명령 팔레트가 쓰는 것들 ──────────────────────────────────────────────
   // 팔레트는 화면 조립을 모른다. "이 파일을 열어라 / 이 탭으로 가라 / 이 명령을 실행하라"만 말하고
   //  **어디에 어떻게**는 여기가 정한다 — 탭 탭하기·드래그·채팅의 "열기"와 같은 길을 타야
   //  한 곳만 고쳐도 전부 맞는다.
-
-  /** 지금 열려 있는 표면 목록(팔레트 "열린 탭" 구역). 화면에 보이는 순서 그대로. */
-  const paletteSurfaces = useCallback((): PaletteSurface[] => {
-    const rt2 = rtRef.current;
-    if (!rt2 || !rt2.layout) return [];
-    const out: PaletteSurface[] = [];
-    T.eachLeaf(rt2.layout, (leaf) => {
-      if (leaf.kind === 'ide') { out.push({ paneId: leaf.id, index: -1, kind: 'ide', label: (String((leaf as any).openPath || '').split('/').pop() || i18n.t('파일')) }); return; }
-      if (leaf.kind === 'preview') { out.push({ paneId: leaf.id, index: -1, kind: 'preview', label: (leaf as any).url || i18n.t('프리뷰') }); return; }
-      if (leaf.kind === 'emulator') { out.push({ paneId: leaf.id, index: -1, kind: 'emulator', label: leaf.metaName || i18n.t('모바일 화면') }); return; }
-      if (leaf.kind === 'chat') { out.push({ paneId: leaf.id, index: -1, kind: 'chat', label: leaf.title || i18n.t('새 채팅') }); return; }
-      ((leaf as any).tabs || []).forEach((t: any, i: number) => {
-        //  ⚠ 여기도 종류를 빠뜨리면 그 탭이 "프리뷰" 라는 엉뚱한 이름으로 팔레트에 뜬다.
-        const kind = t.kind === 'ide' ? 'ide' : t.kind === 'preview' ? 'preview'
-          : t.kind === 'emulator' ? 'emulator' : t.kind === 'chat' ? 'chat' : 'terminal';
-        const label = kind === 'terminal' ? (String(t.title || '').trim() || i18n.t('터미널'))
-          : kind === 'ide' ? (String(t.openPath || '').split('/').pop() || i18n.t('파일'))
-            : kind === 'chat' ? (String(t.title || '').trim() || i18n.t('새 채팅'))
-              : kind === 'emulator' ? (t.metaName || i18n.t('모바일 화면')) : (t.url || i18n.t('프리뷰'));
-        out.push({ paneId: leaf.id, index: i, kind, label, active: (leaf as any).active === i });
-      });
-    });
-    return out;
-  }, []);
-
-  /** 팔레트에서 고른 표면으로 이동. 탭 탭하기와 같은 경로를 탄다. */
-  const activateSurface = useCallback((paneId: string, index: number) => {
-    const rt2 = rtRef.current; const S2 = SRef.current;
-    const leaf = rt2 && rt2.layout ? T.findLeaf(rt2.layout, paneId) : null;
-    if (!leaf) return;
-    if (index >= 0 && leaf.kind === 'terminal' && leaf.tabs && index < leaf.tabs.length && leaf.active !== index) {
-      S2.setTerminalTabs(paneId, leaf.tabs, index);
-    }
-    S2.focusPane(paneId);
-  }, []);
 
   /** 명령 실행 — 헤더 버튼·시트와 **같은 함수**를 부른다(코드를 한 벌 더 쓰지 않는다). */
   const paletteCommands = useMemo<Record<string, () => void>>(() => ({
@@ -609,11 +561,19 @@ export default function WorkspaceView() {
    *  여기서** 정한다(팔레트에서 고른 것과 완전히 같은 경로 — 가용성 판정도 그대로 탄다).
    *  못 쓰는 상황이면 조용히 아무 일도 안 한다: 터미널로 흘려보낼 수는 없다(웹뷰가 이미 삼켰다).
    */
+  const openFileRef = useRef<((rel: string) => void) | null>(null);
   const runShortcutCombo = useCallback((combo: string) => {
     const id = commandForCombo(shortcutBindings(), combo);
+    if (id === 'palette.open') { openJump(); return; }
     if (id) runPaletteCommand(id);
   }, [runPaletteCommand]);
   runComboRef.current = runShortcutCombo;
+  openFileRef.current = (rel) => cb.onOpenFileInIde?.(rel);
+  // 어디든 이동(JumpHost)에 파일 열기·명령 실행을 빌려준다.
+  useEffect(() => {
+    setJumpWorkspace({ openFile: (rel) => openFileRef.current?.(rel), run: runPaletteCommand, available: isCommandAvailable });
+    return () => setJumpWorkspace(null);
+  }, [runPaletteCommand, isCommandAvailable]);
 
   //  url: 프리뷰를 **처음부터 그 주소로** 연다(열린 포트 목록에서 고른 경우). 없으면 빈 웹뷰.
   //  url 자리는 종류마다 뜻이 다르다: preview=주소, emulator=미리 고른 기기 id.
@@ -829,16 +789,12 @@ export default function WorkspaceView() {
         </Text>
         {ws && isTaskWorkspace(ws) && ws.localPath ? <TaskWsBadge localPath={ws.localPath} /> : null}
         <View style={{ flex: 1 }} />
-        {/* 헤더 우측 = [찾기] │ [+] (2026-08-14 사용자 확정 · PC workspace-view.js 미러).
+        {/* 헤더 우측 = [+] (검색은 홈·호스트 화면으로 옮겼다 2026-11-30 — 단축키는 그대로 · PC workspace-view.js 미러).
             예전엔 터미널·IDE·웹뷰·모바일화면 4개가 나란히 있었다. 아이콘 4개는 "무엇을 여는지"를
             모양만으로 구분해야 했고 종류가 늘 때마다 헤더가 길어졌다 → 추가는 [+] 하나로 모으고
             무엇을 추가할지는 버튼 아래 팝오버가 **이름으로** 말한다. 호스트 오프라인이면 비활성(smartAdd 가드). */}
         {ws && rt ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: hostOffline ? 0.34 : 1 }}>
-            {/* 명령 팔레트 — **[+] 의 왼쪽에 구분선을 두고** 놓는다(사용자 확정 2026-08-04).
-                왼쪽 = 찾아 열기, 오른쪽 = 새로 추가. */}
-            <IconButton icon={MagnifyingGlass} accessibilityLabel={i18n.t('찾기')} onPress={() => setPalette(true)} />
-            <View style={{ width: 1, height: 18, backgroundColor: C.border, marginHorizontal: 3 }} />
             <IconButton icon={Plus} accessibilityLabel={i18n.t('추가')} onPress={() => setAddSheet(true)} />
           </View>
         ) : null}
@@ -950,18 +906,6 @@ export default function WorkspaceView() {
       />
       {ws ? (
         <>
-          <PaletteSheet
-            visible={palette}
-            onClose={() => setPalette(false)}
-            wsPath={ws.localPath || ''}
-            host={ws.hostDeviceId ?? null}
-            surfaces={palette ? paletteSurfaces() : []}
-            tid={focusedTid()}
-            onActivateSurface={activateSurface}
-            onOpenFile={(rel) => cb.onOpenFileInIde?.(rel)}
-            onRunCommand={runPaletteCommand}
-            isCommandAvailable={isCommandAvailable}
-          />
           <PortsSheet
             visible={portsSheet}
             cwd={ws.localPath || ''}

@@ -33,7 +33,7 @@ import {
   type Issue, type IssueStatus, type IssuePriority, type IssueMode, type IssueAttachment,
 } from '../../services/issueService';
 import { openTasksDashboard, openTaskTerminal } from '../tasks/tasksUi';
-import { useIssuesOpen, closeIssues, setIssuesBackHandler } from './issuesUi';
+import { useIssuesOpen, closeIssues, setIssuesBackHandler, takePendingIssue } from './issuesUi';
 import { useIssueBucket, refreshIssues, patchIssue } from './useIssues';
 import { STATUSES, filterIssues, groupByStatus, sortIssues, sortTable, sourceOptions } from './issuesModel';
 import { createAutosaver, normFields, displayTitle, workspaceOptions, SAVE_DELAY_EXT_MS, type Autosaver, type SaveFields, type SaveKey, type SaveStatus } from './issuesAutosave';
@@ -94,6 +94,15 @@ export default function IssuesHost() {
     const timer = setInterval(() => { void refreshIssues(host); }, 60000);
     return () => clearInterval(timer);
   }, [open, host]);
+
+  // 검색에서 고른 이슈 — 목록이 도착하면 그 상세를 연다.
+  const pendingRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!open) { pendingRef.current = null; return; }
+    const p = takePendingIssue();
+    if (p) pendingRef.current = p;
+    if (pendingRef.current && (bucket?.issues || []).some((x) => x.id === pendingRef.current)) { const id = pendingRef.current; pendingRef.current = null; setSel({ id }); }
+  });
 
   // 하드웨어 뒤로 — 고르는 시트 → 상세 → 목록 → 워크스페이스 순으로 한 겹씩.
   useEffect(() => {

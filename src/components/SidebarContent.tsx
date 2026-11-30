@@ -8,7 +8,7 @@ import {
   SidebarSimple, Bell, Plus, DotsThree, Gear, Laptop,
   PushPin, PencilSimple, Palette, ArrowUp, ArrowDown, ArrowLineUp, X, Trash, ListChecks,
   CaretRight, Folder, GitBranch, TerminalWindow, Check, ArrowsClockwise, Sun, SlidersHorizontal, 
-  TreeStructure, Robot,
+  TreeStructure, Robot, MagnifyingGlass,
 } from './icons';
 import { v2 } from '../theme/v2Tokens';
 import { useDrawer } from '../contexts/DrawerContext';
@@ -26,6 +26,7 @@ import lanLink from '../services/lanLink';
 import { haptic } from '../animations/haptics';
 import { PressableRow, IconButton, SectionHeader } from './ui';
 import * as i18n from '../i18n/index.ts';
+import { openJump } from '../workspace/jump/jumpUi';
 import { closeHome } from '../workspace/home/homeUi';
 import { openTasksDashboard, openNewTask, closeTasksDashboard, subscribeTasksUi, getTasksUi } from '../workspace/tasks/tasksUi';
 import { scopeToHost, needsInputByHost } from '../workspace/tasks/tasksModel';
@@ -400,6 +401,8 @@ export default function SidebarContent({ overlay = false }: { overlay?: boolean 
         alwaysBounceVertical
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.text3} colors={[C.text3]} progressBackgroundColor={C.surface} />}
       >
+        {/* 검색(어디든 이동) — 워크스페이스 헤더 돋보기를 대신한다. 태블릿은 홈이 없어 여기가 유일한 입구다. */}
+        <PlaceRow icon={MagnifyingGlass} label={i18n.t('검색')} active={false} onPress={() => { haptic.select(); if (overlay) closeDrawer(); openJump(); }} />
         {/* ── ① 내 PC ── 새 PC 는 여기서 만들 수 없다(그 PC 에 앱을 깔고 로그인해야 나타난다)
              → + 를 두지 않고 ⋯ 메뉴만 둔다. 누르면 아무것도 못 만드는 + 는 거짓 어포던스다. */}
         <SectionHead title={i18n.t('내 PC')} onMore={() => setPcMenu(true)} />

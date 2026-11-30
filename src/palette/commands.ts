@@ -37,6 +37,7 @@ export const COMMANDS: CommandDef[] = [
   // 채팅(채팅 v2 — 구조화 대화). 단축키는 안 준다(모바일 화면과 같은 이유). caps 에 conv.v1 이 없으면 흐리게.
   { id: 'ws.addChat', key: null, scope: 'workspace', group: 'add', pc: true, app: true, palette: true },
 
+  { id: 'tab.reopen', key: 'Mod+Shift+T', scope: 'workspace', group: 'pane', pc: true, app: false, palette: true },
   { id: 'pane.splitRight', key: 'Mod+D', scope: 'pane', group: 'pane', pc: true, app: false, palette: true },
   { id: 'pane.splitDown', key: 'Mod+Shift+D', scope: 'pane', group: 'pane', pc: true, app: false, palette: true },
   { id: 'pane.close', key: 'Mod+W', scope: 'pane', group: 'pane', pc: true, app: true, palette: true },

@@ -38,6 +38,7 @@ import NotificationsPanel from '../components/NotificationsPanel';
 import TasksDashboardHost from '../workspace/tasks/TasksDashboardHost';
 import NewTaskSheet from '../workspace/tasks/NewTaskSheet';
 import IssuesHost from '../workspace/issues/IssuesHost';
+import JumpHost from '../workspace/jump/JumpHost';
 import HomeHost, { HomeTabBar } from '../workspace/home/HomeHost';
 import ChannelsHost from '../workspace/channels/ChannelsHost';
 import DispatchSheet from '../workspace/dispatch/DispatchSheet';
@@ -191,6 +192,8 @@ function ShellLayout() {
           <NotificationsPanel />
           {/* 새 작업 시트 — 셸 레벨 1회. 여는 쪽은 tasksUi 모듈 스토어. */}
           <NewTaskSheet />
+          {/* 어디든 이동(검색) — 셸 레벨 1회. 여는 쪽은 jumpUi(홈·호스트 화면·단축키). */}
+          <JumpHost />
           {/* 한 줄 지시 시트 · PC 설정 시트 — 셸 레벨 1회. 여는 쪽은 각 모듈 스토어(openDispatch / openPcSettings). */}
           <DispatchSheet />
           {/* 오케스트레이션 묶음 상세 — 셸 레벨 1회. 여는 쪽은 사이드바의 묶음·워커 행(orchUi). */}

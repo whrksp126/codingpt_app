@@ -13,7 +13,7 @@ import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text, TextInput, Pressable } from 'react-native';
 
-import PaletteSheet, { type PaletteSurface } from '../src/workspace/PaletteSheet';
+import PaletteSheet, { type JumpRow } from '../src/workspace/PaletteSheet';
 import * as M from '../src/palette/match';
 import { commandsFor } from '../src/palette/commands';
 import { tx } from '../src/text';
@@ -39,9 +39,12 @@ const FILES = [
   'src/services/daemonService.ts',
   'package.json',
 ];
-const SURFACES: PaletteSurface[] = [
-  { paneId: 'p1', index: 0, kind: 'terminal', label: 'claude', active: true },
-  { paneId: 'p1', index: 1, kind: 'ide', label: 'IDE' },
+const mockGo = jest.fn();
+const ITEMS: JumpRow[] = [
+  { key: 'tab:a', kind: 'tab', label: 'claude', wsId: 'w', host: 1, at: 1, current: true, run: () => mockGo('a') },
+  { key: 'tab:b', kind: 'tab', label: 'codex 정리', wsId: 'w', host: 1, at: 2, run: () => mockGo('b') },
+  { key: 'ws:x', kind: 'ws', label: 'heyvoca', wsId: 'x', host: 2, at: 3, run: () => mockGo('x') },
+  { key: 'issue:1', kind: 'issue', label: '로그인 개선', pre: 'CPT-1', keywords: 'CPT-1', run: () => mockGo('i') },
 ];
 
 function flatten(c: any): string {
@@ -66,11 +69,15 @@ function rowWith(t: ReactTestRenderer.ReactTestRenderer, label: string) {
   return hits[hits.length - 1];
 }
 
+const mounted: ReactTestRenderer.ReactTestRenderer[] = [];
+// 걸어 둔 타이머가 테스트가 끝난 뒤 렌더하지 않게 화면을 해제한다.
+afterEach(async () => { await act(async () => { mounted.splice(0).forEach((t) => t.unmount()); }); });
+
 async function open(props: Partial<React.ComponentProps<typeof PaletteSheet>> = {}) {
   const onClose = jest.fn();
   const onOpenFile = jest.fn();
   const onRunCommand = jest.fn();
-  const onActivateSurface = jest.fn();
+  const onCreate = jest.fn();
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     tree = ReactTestRenderer.create(
@@ -79,9 +86,10 @@ async function open(props: Partial<React.ComponentProps<typeof PaletteSheet>> = 
         onClose={onClose}
         wsPath="proj"
         host={null}
-        surfaces={SURFACES}
-        tid={7}
-        onActivateSurface={onActivateSurface}
+        items={ITEMS}
+        onCreate={onCreate}
+        hosts={[{ id: '1', label: 'Mac A' }, { id: '2', label: 'Mac B' }]}
+        workspaces={[{ id: 'w', label: 'codingpt', host: '1' }, { id: 'x', label: 'heyvoca', host: '2' }]}
         onOpenFile={onOpenFile}
         onRunCommand={onRunCommand}
         isCommandAvailable={() => true}
@@ -89,10 +97,11 @@ async function open(props: Partial<React.ComponentProps<typeof PaletteSheet>> = 
       />,
     );
   });
+  mounted.push(tree);
   const type = async (v: string) => {
     await act(async () => { tree.root.findByType(TextInput).props.onChangeText(v); });
   };
-  return { tree, type, onClose, onOpenFile, onRunCommand, onActivateSurface };
+  return { tree, type, onClose, onOpenFile, onRunCommand, onCreate };
 }
 
 beforeEach(() => {
@@ -100,16 +109,54 @@ beforeEach(() => {
   mockFsTree.mockResolvedValue({ root: 'proj', items: FILES.map((path) => ({ path, text: true })) });
 });
 
-test('열자마자 — 열린 탭과 파일이 화면 순서 그대로 나온다', async () => {
+test('열자마자 — 최근 탭·최근 워크스페이스(지금 탭은 뺀다)', async () => {
   const { tree } = await open();
   const t = texts(tree);
-  expect(t).toContain(TX.secOpenTabs);
-  expect(t).toContain('claude');
-  expect(t).toContain('IDE');
-  expect(t).toContain(TX.secFiles);
-  expect(t).toContain('WorkspaceView.tsx');
-  // 검색어가 비면 순서를 흔들지 않는다 — claude(탭 0) 가 IDE(탭 1) 보다 먼저다.
-  expect(t.indexOf('claude')).toBeLessThan(t.indexOf('IDE'));
+  expect(t).toContain(TX.secRecentTabs);
+  expect(t).toContain('codex 정리');
+  expect(t).not.toContain('claude');
+  expect(t).toContain(TX.secRecentWs);
+  expect(t).toContain('heyvoca');
+  expect(t).not.toContain('WorkspaceView.tsx');
+});
+
+test('치면 — 모든 종류를 함께 찾는다(탭·이슈·파일)', async () => {
+  const { tree, type } = await open();
+  await type('cpt-1');
+  expect(texts(tree)).toContain('로그인 개선');
+  await type('workspaceview');
+  expect(texts(tree)).toContain('WorkspaceView.tsx');
+});
+
+test('필터로 고른 PC 의 것만 남는다', async () => {
+  const { tree, type } = await open();
+  await type('heyvoca');
+  expect(texts(tree)).toContain('heyvoca');
+  const press = async (label: string) => { const r = rowWith(tree, label); await act(async () => { r?.props.onPress?.(); }); };
+  const btn = tree.root.findAllByType(Pressable).find((p) => p.props.accessibilityLabel === TX.filter)!;
+  await act(async () => { btn.props.onPress(); });
+  await press(TX.axisHosts);
+  await press('Mac A');
+  await act(async () => { tree.root.findByType(TextInput).props.onFocus(); });
+  expect(texts(tree)).not.toContain(TX.secWorkspaces);
+});
+
+test('새 작업 — 친 글이 그대로 넘어간다', async () => {
+  const { tree, type, onCreate } = await open();
+  await type('결제 버그 고치기');
+  const row = rowWith(tree, '결제 버그 고치기');
+  await act(async () => { row?.props.onPress?.(); });
+  expect(onCreate).toHaveBeenCalledWith('결제 버그 고치기', null);
+});
+
+test('자유 글에서 Enter 는 새 작업을 만들지 않는다(주소면 만든다)', async () => {
+  const { tree, type, onCreate } = await open();
+  await type('zzzzqq');
+  await act(async () => { tree.root.findByType(TextInput).props.onSubmitEditing(); });
+  expect(onCreate).not.toHaveBeenCalled();
+  await type('https://github.com/a/b/issues/3');
+  await act(async () => { tree.root.findByType(TextInput).props.onSubmitEditing(); });
+  expect(onCreate).toHaveBeenCalledWith('https://github.com/a/b/issues/3', null);
 });
 
 test('`>` 하나로 명령 모드 — 앱 명령이 나온다', async () => {
@@ -142,18 +189,18 @@ test('지금 쓸 수 없는 명령 — 감추지 않고 이유를 적는다', as
 
 test('파일을 고르면 열기로 넘기고 창을 닫는다', async () => {
   const { tree, type, onOpenFile, onClose } = await open();
-  await type('wsv');
+  await type('workspaceview');
   const row = rowWith(tree, 'WorkspaceView.tsx');
   await act(async () => { row?.props.onPress?.(); });
   expect(onOpenFile).toHaveBeenCalledWith('src/workspace/WorkspaceView.tsx');
   expect(onClose).toHaveBeenCalled();
 });
 
-test('열린 탭을 고르면 그 탭으로 보낸다', async () => {
-  const { tree, onActivateSurface } = await open();
-  const row = rowWith(tree, 'claude');
+test('탭을 고르면 그 탭으로 보낸다', async () => {
+  const { tree } = await open();
+  const row = rowWith(tree, 'codex 정리');
   await act(async () => { row?.props.onPress?.(); });
-  expect(onActivateSurface).toHaveBeenCalledWith('p1', 0);
+  expect(mockGo).toHaveBeenCalledWith('b');
 });
 
 test('파일 목록을 못 읽어도 명령은 쓸 수 있다(조용한 빈 화면 금지)', async () => {
