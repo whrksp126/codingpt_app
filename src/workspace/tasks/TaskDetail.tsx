@@ -25,6 +25,8 @@ import { TASKS_TEXT, taskErrorText } from '../../text/tasks';
 import ReviewView, { createReview, type ReviewState } from '../ide/ReviewView';
 import * as D from '../ide/diffParse';
 import AgentLogo from '../AgentLogo';
+import { openGit } from '../git/gitUi';
+import * as i18n from '../../i18n/index.ts';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Btn, SheetFrame, StateDot, runStateLabel, taskStateLabel, checksLabel, type Tone } from './TaskCard';
@@ -476,6 +478,8 @@ export default function TaskDetail({ host, taskId, initialRunId, initialView = '
               {task.repo?.github || task.repo?.remoteUrl ? <Btn label={TX.push} disabled={busy} onPress={() => { setSheet(null); void runOp((opId) => taskService.pushRun(host, taskId, run.id, opId)); }} /> : null}
               {primary.action !== 'mergeLocal' ? <Btn label={TX.mergeLocal} disabled={busy} onPress={() => { setMergeMode('local'); setSheet('merge'); }} /> : null}
               {pr ? <Btn label={TX.openPr} onPress={() => { void Linking.openURL(pr.url).catch(() => {}); }} /> : null}
+              {run.workspaceId ? <Btn label={i18n.t('Git 화면')} onPress={() => { setSheet(null); openGit({ wsId: run.workspaceId!, name: task?.title || '', cwd: run.cwd, host }); }} /> : null}
+              {run.workspaceId && pr ? <Btn label={i18n.t('검사·댓글 자세히')} onPress={() => { setSheet(null); openGit({ wsId: run.workspaceId!, name: task?.title || '', cwd: run.cwd, host }, 'pr'); }} /> : null}
               <Btn label={TX.checkChanges} onPress={() => { setSheet(null); setReview(null); setView('review'); void loadDiff(); void refreshHost(host); }} />
               <Btn label={TX.openTerminal} disabled={!run.workspaceId} onPress={() => { setSheet(null); onOpenTerminal(run); }} />
               <Btn kind="danger" label={TX.discard} disabled={busy} onPress={() => { setSheet(null); discard(false); }} />

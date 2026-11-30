@@ -138,12 +138,23 @@ export const TASK_RPC_TIMEOUTS: Record<string, number> = {
   'git.pr.create': 15000, 'git.pr.status': 30000, 'git.pr.merge': 15000, 'git.merge.local': 15000, 'git.gh.status': 15000,
   // PR 후속(automation-design.md §7.1 TASK_RPC_OK 추가 2줄)
   'task.run.fix': 15000, 'task.run.followup.dismiss': 15000,
+  // Git 패널(데몬 git-repo.js·git-review.js) — back TASK_RPC_OK 와 같은 값.
+  'git.repo.state': 35000, 'git.repo.diff': 35000, 'git.repo.log': 25000, 'git.repo.commit.show': 25000, 'git.repo.branches': 20000,
+  'git.repo.stashes': 15000, 'git.repo.blob': 20000, 'git.repo.op': 20000, 'git.repo.stage': 20000, 'git.repo.unstage': 20000,
+  'git.repo.discard': 20000, 'git.repo.discard.undo': 20000, 'git.repo.commit': 20000, 'git.repo.commit.undo': 20000,
+  'git.repo.commit.action': 20000, 'git.repo.push': 20000, 'git.repo.fetch': 20000, 'git.repo.pull': 20000, 'git.repo.sync': 20000,
+  'git.repo.checkout': 20000, 'git.repo.branch.create': 20000, 'git.repo.branch.rename': 20000, 'git.repo.branch.delete': 20000,
+  'git.repo.merge': 20000, 'git.repo.operation': 20000, 'git.repo.resolve': 20000, 'git.repo.stash': 20000, 'git.repo.init': 20000,
+  'git.repo.ignore': 20000, 'git.repo.generate': 20000, 'git.repo.pr': 35000, 'git.repo.pr.check': 35000, 'git.repo.pr.create': 20000,
+  'git.repo.pr.action': 20000, 'git.repo.pr.thread': 20000, 'git.repo.agentText': 35000, 'git.note.list': 15000, 'git.note.save': 15000,
+  'git.note.remove': 15000, 'git.note.text': 15000,
 };
 const CLIENT_MARGIN_MS = 5000;
 
 /** 읽기 메서드 — 실패 시 1회 재시도가 허용된다(설계 §3.2). 변이는 절대 자동 재시도하지 않는다. */
 export const TASK_READ_METHODS = new Set([
   'task.list', 'task.get', 'task.diff', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
+  'git.repo.state', 'git.repo.diff', 'git.repo.log', 'git.repo.commit.show', 'git.repo.branches', 'git.repo.stashes', 'git.repo.blob', 'git.repo.op', 'git.repo.pr', 'git.repo.pr.check', 'git.repo.agentText', 'git.note.list', 'git.note.text',
 ]);
 
 /**

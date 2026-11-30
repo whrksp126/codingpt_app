@@ -39,6 +39,7 @@ import TasksDashboardHost from '../workspace/tasks/TasksDashboardHost';
 import NewTaskSheet from '../workspace/tasks/NewTaskSheet';
 import IssuesHost from '../workspace/issues/IssuesHost';
 import JumpHost from '../workspace/jump/JumpHost';
+import GitHost from '../workspace/git/GitHost';
 import HomeHost, { HomeTabBar } from '../workspace/home/HomeHost';
 import ChannelsHost from '../workspace/channels/ChannelsHost';
 import DispatchSheet from '../workspace/dispatch/DispatchSheet';
@@ -180,6 +181,8 @@ function ShellLayout() {
           {/* 알림 채널 — 같은 규칙의 형제 장소(사이드바 알림 채널 행·푸시 codingpt://channel/<id>). */}
           <ChannelsHost />
           <HomeTabBar />
+          {/* Git(변경·PR) — 위 장소들과 홈을 덮는 전체 화면. 여는 쪽은 gitUi.openGit. */}
+          <GitHost />
           {/* 새 알림 도착 효과음(포그라운드) — 0x0 히든 플레이어 */}
           <NotifSound />
           {/* 내 정보 시트(아래) → 드로어(위) 순서로 오버레이. */}

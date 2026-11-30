@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { View, Text, Pressable, PanResponder, LayoutChangeEvent, useWindowDimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openHome } from './home/homeUi';
-import { SidebarSimple, House, Bell, Plus, ListBullets } from '../components/icons';
+import { GitBranch, SidebarSimple, House, Bell, Plus, ListBullets } from '../components/icons';
 import IdeBody from './IdeBody';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PressableScale from '../components/ui/PressableScale';
@@ -26,6 +26,7 @@ import { collapseKeyAssist } from '../components/keyboard/KeyAssist';
 import { LinkBreak } from '../components/icons';
 import AddTerminalMenu from './AddTerminalMenu';
 import AddSurfaceSheet from './AddSurfaceSheet';
+import { openGit, gitTargetOf } from './git/gitUi';
 import PortsSheet from './PortsSheet';
 import { openJump, setJumpWorkspace } from './jump/jumpUi';
 import { commandById, commandForCombo } from '../palette/commands';
@@ -512,6 +513,8 @@ export default function WorkspaceView() {
     'ws.addEmulator': () => smartAddRef.current?.('emulator'),
     'ws.addChat': () => smartAddRef.current?.('chat'),
     'ws.ports': () => setPortsSheet(true),
+    'git.changes': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openGit(g); },
+    'git.checks': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openGit(g, 'pr'); },
     'pane.close': () => SRef.current.closeFocused(),
     'sidebar.toggle': () => onOpenSidebarRef.current?.(),
     'notif.panel': () => openNotifPanel(),
@@ -795,6 +798,7 @@ export default function WorkspaceView() {
             무엇을 추가할지는 버튼 아래 팝오버가 **이름으로** 말한다. 호스트 오프라인이면 비활성(smartAdd 가드). */}
         {ws && rt ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: hostOffline ? 0.34 : 1 }}>
+            <IconButton icon={GitBranch} accessibilityLabel={i18n.t('Git 변경 보기')} onPress={() => { const g = gitTargetOf(ws, S.wsDisplayName(ws)); if (g) openGit(g); }} />
             <IconButton icon={Plus} accessibilityLabel={i18n.t('추가')} onPress={() => setAddSheet(true)} />
           </View>
         ) : null}

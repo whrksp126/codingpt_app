@@ -26,6 +26,7 @@ import AgentLogo from '../AgentLogo';
 import { agentDisplayName } from '../chat/composer';
 import { useTasksModel, getBucket, refreshAllTasks } from '../tasks/useTasks';
 import { buildSidebarTasks, type SidebarTask } from '../tasks/sidebarTasks';
+import { openGit, gitTargetOf } from '../git/gitUi';
 import { openNewTask, openTaskTerminal, openTasksDashboard } from '../tasks/tasksUi';
 import { openIssues } from '../issues/issuesUi';
 import { visitedAt, loadVisits } from '../jump/visits';
@@ -199,6 +200,7 @@ export default function HostScreen({ hostId }: { hostId: string }) {
         {wsMenu ? (
           <>
             <SheetRow icon={<SquareTerminal size={19} color={C.text2} strokeWidth={SW} />} label={t('새 작업')} disabled={!online} onPress={() => { const w = wsMenu; closeMenuThen(() => openNewTask({ host, workspaceId: w.id })); }} />
+            <SheetRow icon={<GitBranch size={19} color={C.text2} strokeWidth={SW} />} label={t('Git 변경 보기')} disabled={!online || !gitTargetOf(wsMenu)} onPress={() => { const g = gitTargetOf(wsMenu, S.wsDisplayName(wsMenu)); closeMenuThen(() => { if (g) openGit(g); }); }} />
             <SheetRow icon={<Pencil size={19} color={C.text2} strokeWidth={SW} />} label={t('이름 변경')} onPress={() => { const w = wsMenu; closeMenuThen(() => setRename({ id: w.id, text: S.wsDisplayName(w) })); }} />
             <SheetRow icon={<Pin size={19} color={C.text2} strokeWidth={SW} />} label={S.wsPinned(wsMenu.id) ? t('고정 해제') : t('고정')} onPress={() => { S.togglePinWs(wsMenu.id); setWsMenu(null); }} />
             {wsMenu.localPath && S.unreadForWs(wsMenu.id) ? <SheetRow icon={<Bell size={19} color={C.text2} strokeWidth={SW} />} label={t('알림 모두 읽음')} onPress={() => { S.markScopeRead(wsMenu.localPath, null); setWsMenu(null); }} /> : null}

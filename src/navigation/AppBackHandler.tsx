@@ -5,6 +5,7 @@ import { useDrawer } from '../contexts/DrawerContext';
 import { useMyInfo } from '../contexts/MyInfoContext';
 import * as i18n from '../i18n/index.ts';
 import { handleTasksBack } from '../workspace/tasks/tasksUi';
+import { handleGitBack } from '../workspace/git/gitUi';
 import { handleIssuesBack } from '../workspace/issues/issuesUi';
 import { handleHomeBack } from '../workspace/home/homeUi';
 import { useResponsive } from '../hooks/useResponsive';
@@ -28,6 +29,7 @@ export default function AppBackHandler() {
     const onBack = () => {
       if (drawerOpen) { closeDrawer(); return true; }
       if (sheetOpen) return false; // 시트 자체 BackHandler 가 처리
+      if (handleGitBack()) return true; // Git 화면: diff·기록 → 허브 → 닫기
       if (handleTasksBack()) return true; // 진행 현황(메인 자리의 장소): 상세 → 목록 → 워크스페이스
       if (handleIssuesBack()) return true; // Tasks(이슈): 상세 → 목록 → 워크스페이스
       if (handleChannelsBack()) return true; // 알림 채널: 시트 → 방 → 목록 → 워크스페이스
