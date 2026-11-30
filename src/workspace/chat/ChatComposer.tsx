@@ -18,6 +18,8 @@ import { getCurrentSttProvider, CODING_TERMS } from '../../services/stt';
 import { isNativeSpeechLinked } from '../../services/stt/nativeSpeech';
 import MicSpectrum from './MicSpectrum';
 import SlashPalette from './SlashPalette';
+import MentionPalette from './MentionPalette';
+import { atQuery } from '../conv/convExtra';
 import * as i18n from '../../i18n/index.ts';
 
 // 채팅 컴포저 — 주류 AI 앱(Claude/ChatGPT/Gemini)과 같은 **한 덩어리 둥근 상자**(사용자 확정 2026-07-27,
@@ -50,8 +52,10 @@ export default function ChatComposer({
   draft, onDraftChange, onDraftAppend, onSend, onStop, busy, running, cwd, host, disabled, disabledHint,
   agentName, placeholderOverride, attachReg, onAttachAdd, onAttachRemove, onPreviewLocal,
   mode, modeBusy, onPickMode, commands, commandsLoading, onNeedCommands, stopReplacesSend, modeChoices,
-  ctlLeft, ctlRight, modeInMenu,
+  ctlLeft, ctlRight, modeInMenu, mentions,
 }: {
+  /** `@` 로 워크스페이스 파일을 언급할 수 있는가(채팅 v2). */
+  mentions?: boolean;
   draft: string;
   onDraftChange: (t: string) => void;
   /** `+` 로 넣은 경로 — 즉시 영속(언마운트 레이스로 유실되면 안 된다). 없으면 onDraftChange 로 폴백. */
@@ -213,6 +217,19 @@ export default function ChatComposer({
     setTimeout(() => { try { inputRef.current?.focus?.(); } catch (_) { /* noop */ } }, 0);
   }, [onDraftChange]);
 
+  // ── @ 언급 — 커서 앞이 `@토큰` 일 때. 커서 자리는 selRef 이고, 글자를 친 직후에는 아직 옛 자리일 수 있어 끝도 본다.
+  const at = mentions && !disabled && slashQ == null ? (atQuery(draft.slice(0, Math.max(0, selRef.current))) || atQuery(draft)) : null;
+  const pickMention = useCallback((rel: string) => {
+    const d = draftRef.current;
+    let end = selRef.current;
+    let hit = atQuery(d.slice(0, end));
+    if (!hit) { end = d.length; hit = atQuery(d); }
+    if (!hit) return;
+    const word = '@' + (/\s/.test(rel) ? `"${rel}"` : rel) + ' ';
+    onDraftChange(d.slice(0, end - hit.len) + word + d.slice(end));
+    setTimeout(() => { try { inputRef.current?.focus?.(); } catch (_) { /* noop */ } }, 0);
+  }, [onDraftChange, selRef]);
+
   const canSend = composerHasText(draft) && !busy && !disabled;
   // v2: 전송 버튼 자리를 중단이 차지하는가 — 작업 중 + 보낼 글 없음.
   const stopInSlot = !!stopReplacesSend && !!running && !!onStop && !composerHasText(draft);
@@ -234,6 +251,7 @@ export default function ChatComposer({
       {slashQ != null ? (
         <SlashPalette query={slashQ} items={commands ?? null} loading={commandsLoading} onPick={pickCommand} />
       ) : null}
+      {at ? <MentionPalette query={at.q} root={cwd} host={host ?? null} onPick={pickMention} /> : null}
       {/* ── 한 덩어리 둥근 상자: 입력(위) + 컨트롤 행(아래) ── */}
       <View style={{
         borderWidth: 1, borderRadius: v2.radius.composer, backgroundColor: C.elevated,

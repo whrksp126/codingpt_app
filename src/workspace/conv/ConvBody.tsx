@@ -6,7 +6,7 @@ import {
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import {
   ArrowDown, ChatCircleDots, ListBullets, NotePencil, DotsThree, TerminalWindow, Copy, TextAa, ShareNetwork, WifiSlash, ArrowsClockwise, X,
-  MagnifyingGlass, CaretUp, CaretDown, Check, ArrowUp, PencilSimple,
+  MagnifyingGlass, CaretUp, CaretDown, Check, ArrowUp, PencilSimple, Quotes, GitFork, ClockCounterClockwise,
 } from '../../components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -26,13 +26,16 @@ import AgentLogo from '../AgentLogo';
 import { agentDisplayName, attachToken, resolveAttachTokens, type AttachEntry } from '../chat/composer';
 import { attachWordsAll, attachWordsNow } from '../chat/attachWords';
 import ConvToolPills from './ConvToolPills';
-import { ToolSheet } from './ConvActivity';
+import { TaskDock, ToolSheet } from './ConvActivity';
+import HandoffSheet from './HandoffSheet';
+import { appendQuote, taskList } from './convExtra';
+import { openVault, seedDraft, takeDraft, type HandoffSrc } from './convUi';
 import type { ChatRowModel } from '../chatModel';
 import ConversationListSheet from './ConversationListSheet';
 import { ConvFooter, ConvRow, attachMediaKey, createFooterStore, fmtStamp, type RowHandlers } from './ConvRows';
 import useConv, { type RespondOpts } from './useConv';
 import {
-  convModeChoices, convModeLabel, effortChoices, errorText, findMatches, modelChoices, modelShort, pickableAgents, reqToApproval, stepMatch, usageLine,
+  convModeChoices, convModeLabel, effortChoices, errorText, findMatches, newClientId, modelChoices, modelShort, pickableAgents, reqToApproval, stepMatch, usageLine,
   type ConvAttachment, type ConvItem, type Thread,
 } from './convModel';
 import convService, { toConvError } from '../../services/convService';
@@ -51,6 +54,10 @@ import * as i18n from '../../i18n/index.ts';
 //  · 따라가기 스크롤은 즉시 점프(animated:false). 스트리밍 중 애니메이션 스크롤은 겹쳐서 덜컹거린다.
 
 export interface ConvBodyProps {
+  /** 워크스페이스 id — 보관함이 돌아올 자리. */
+  wsId?: string;
+  /** 그 대화를 탭으로 연다(갈래·이어가기). */
+  onOpenThread?: (threadId: string, title: string) => void;
   cwd: string;
   host: number | null;
   /** 이 워크스페이스의 PC 가 켜져 있는가. */
@@ -121,6 +128,7 @@ export default function ConvBody(props: ConvBodyProps) {
   const conv = useConv({ host, cwd, threadId, active, account, hostOnline, onThread });
   // 콜백은 conv 를 ref 로 읽는다 — conv 객체는 렌더마다 새것이라, 의존성에 넣으면 컴포저·행의 memo 가 매번 깨진다.
   const convRef = useRef(conv); convRef.current = conv;
+  const flashRef = useRef<(code: string) => void>(() => {});
   const blocked = supported === false;
 
   // 탭 제목 = 그 대화의 제목. 탭이 다른 대화로 바뀌었거나(목록·알림) 다른 기기가 제목을 바꿨는데 탭 라벨이
@@ -266,10 +274,10 @@ export default function ConvBody(props: ConvBodyProps) {
   }, [footerStore, conv.live, conv.working, conv.doing, conv.turnStartedAt, dockOpen]);
 
   // ── 메시지 길게 누르기 메뉴 ──
-  const [menu, setMenu] = useState<{ text: string; ts: number } | null>(null);
+  const [menu, setMenu] = useState<{ text: string; ts: number; userKey?: string } | null>(null);
   const [selectText, setSelectText] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const onMenu = useCallback((a: { text: string; ts: number }) => { haptic.holdOpen(); setCopied(false); setMenu(a); }, []);
+  const onMenu = useCallback((a: { text: string; ts: number; userKey?: string }) => { haptic.holdOpen(); setCopied(false); setMenu(a); }, []);
 
   const offline = conv.conn === 'offline';
   // 파일 바이트는 conv.file(§4.5) — 그 대화에 등장한 경로만 데몬이 내준다. 대화가 바뀌면 새 함수(캐시 key 도 대화별).
@@ -279,13 +287,39 @@ export default function ConvBody(props: ConvBodyProps) {
   }, [host, conv.threadId]);
   const onPreviewMedia = useCallback((a: { uri: string; mediaType: string; name: string }) => setPreview({ uri: a.uri, mediaType: a.mediaType, name: a.name }), []);
   const media = useMemo(() => ({ host, threadId: conv.threadId, chatId: conv.threadId, fetcher, onPreview: onPreviewMedia }), [host, conv.threadId, fetcher, onPreviewMedia]);
+  // ── 갈래(conv.fork) — 이 답변까지(after) / 이 말 앞까지(before, 그 말은 새 대화의 입력칸으로) ──
+  const forkCaps = useSyncExternalStore(convService.subscribeConvCaps, () => convService.peekConvCaps(host));
+  const features = forkCaps?.features || [];
+  const canFork = features.includes('fork') && !!forkCaps?.agents.find((a) => a.id === (conv.thread?.agent || 'claude'))?.canFork;
+  const openIn = props.onOpenThread;
+  const forkBusy = useRef(false);
+  const doFork = useCallback(async (key: string, at: 'after' | 'before') => {
+    const id = convRef.current.threadId;
+    if (!id || forkBusy.current) return;
+    forkBusy.current = true;
+    try {
+      const r = await convService.fork(host, { threadId: id, key, at, clientId: newClientId() });
+      if (r.draft) seedDraft(r.thread.id, r.draft);
+      openIn?.(r.thread.id, r.thread.title || '');
+    } catch (e) { flashRef.current(toConvError(e).code); } finally { forkBusy.current = false; }
+  }, [host, openIn]);
+  const onFork = useMemo(() => (canFork && openIn ? (key: string) => { void doFork(key, 'after'); } : undefined), [canFork, openIn, doFork]);
+  const [handSrc, setHandSrc] = useState<HandoffSrc | null>(null);
+  // ── 할 일 도크 ──
+  const tasks = useMemo(() => {
+    const st = conv.state;
+    return taskList(st.order.map((k) => st.msgs[k]), (id: string) => st.msgs['r:' + id]?.result);
+  }, [conv.state.msgs, conv.state.order]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 갈래로 막 연 대화 — 그 말을 입력칸에.
+  useEffect(() => { const s = takeDraft(conv.threadId); if (s && !draftRef.current.trim()) onDraftAppend(s); }, [conv.threadId, onDraftAppend]);
+
   // ── 도구 상세 시트(목록 → 명령어·출력) ──
   const [tools, setTools] = useState<{ rows: ChatRowModel[]; idx: number | null } | null>(null);
   const openTools = useCallback((rows: ChatRowModel[], idx: number | null) => { haptic.select(); setTools({ rows, idx }); }, []);
   const handlers = useMemo<RowHandlers>(() => ({
     onOpenFile, onRetry: conv.retry, onDiscard: conv.discard, onMenu, onRetryFailed: conv.retryFailed, onHideFailed: conv.hideFailed,
-    media, onDetail: conv.loadDetail, onOpenTools: openTools,
-  }), [onOpenFile, conv.retry, conv.discard, onMenu, conv.retryFailed, conv.hideFailed, media, conv.loadDetail, openTools]);
+    media, onDetail: conv.loadDetail, onOpenTools: openTools, onFork,
+  }), [onFork, onOpenFile, conv.retry, conv.discard, onMenu, conv.retryFailed, conv.hideFailed, media, conv.loadDetail, openTools]);
 
   // ── 대화 안 검색(§4.5) — 불러온 행에서만. 더 앞은 "이전 내역 더 불러오기"로 넓힌다. ──
   const [searchOpen, setSearchOpen] = useState(false);
@@ -369,10 +403,11 @@ export default function ConvBody(props: ConvBodyProps) {
   }, [attachReg, toBottom, host]);
 
   const [actErr, setActErr] = useState<string | null>(null);
-  const flashErr = useCallback((code: string) => {
+  const flashErr: (code: string) => void = useCallback((code: string) => {
     setActErr(code);
     setTimeout(() => setActErr((c) => (c === code ? null : c)), 3500);
   }, []);
+  flashRef.current = flashErr;
   const stop = useCallback(() => { convRef.current.interrupt().catch((e) => flashErr(toConvError(e).code)); }, [flashErr]);
 
   // ── 모드 ──
@@ -391,7 +426,7 @@ export default function ConvBody(props: ConvBodyProps) {
   const convCaps = useSyncExternalStore(convService.subscribeConvCaps, () => convService.peekConvCaps(host));
   useEffect(() => { if (hostOnline && !blocked) void convService.loadConvCaps(host); }, [host, hostOnline, blocked]);
   // 목록 = 데몬이 받는 모드 ∩ 우리가 아는 모드(위험 모드는 지금 그 모드일 때만 — convModeChoices 규칙 그대로).
-  const modeChoices = useMemo(() => convModeChoices(modeId, convCaps?.modes || null), [modeId, convCaps]);
+  const modeChoices = useMemo(() => convModeChoices(modeId, convCaps?.agents?.find((a) => a.id === (conv.thread?.agent || conv.agent || 'claude'))?.modes || convCaps?.modes || null), [modeId, convCaps, conv.thread?.agent, conv.agent]);
 
   // ── 모델(§4.5) — 데몬이 목록을 줄 때만 고를 수 있다. 없으면 입구를 감춘다. ──
   const models = useMemo(() => modelChoices(convCaps, conv.thread?.agent || conv.agent), [convCaps, conv.thread?.agent, conv.agent]);
@@ -459,7 +494,7 @@ export default function ConvBody(props: ConvBodyProps) {
     setHanding(true);
     try {
       const r = await convRef.current.toTerminal();
-      const args = safeResumeArgs(r.args, r.command, convRef.current.threadId);
+      const args = safeResumeArgs(r.args, r.command, r.sid || convRef.current.threadId);
       if (!args) { flashErr('BAD_REQUEST'); return; }
       onOpenTerminal(r.agent, args);
     } catch (e) { flashErr(toConvError(e).code); } finally { setHanding(false); }
@@ -682,6 +717,8 @@ export default function ConvBody(props: ConvBodyProps) {
 
       {actErr ? <Text style={{ color: C.error, fontSize: v2.font.size.caption, paddingHorizontal: 14, paddingTop: 2 }}>{errorText(actErr)}</Text> : null}
 
+      {tasks && !asking ? <TaskDock list={tasks} /> : null}
+
       {conv.thread?.queue?.length ? (
         <QueueCards C={C} items={conv.thread.queue} working={conv.working}
           onNow={(q) => { haptic.select(); conv.queueAct(q.clientId, 'now').catch((e) => flashErr(toConvError(e).code)); }}
@@ -716,6 +753,7 @@ export default function ConvBody(props: ConvBodyProps) {
         busy={false}
         running={conv.working}
         stopReplacesSend
+        mentions
         modeInMenu
         // 일하는 중에 쓰는 글은 대기열로 간다 — 입력칸이 먼저 말해 준다(Claude 앱 문법).
         placeholderOverride={conv.working ? i18n.t('메시지를 대기열에 추가하세요…') : undefined}
@@ -750,6 +788,7 @@ export default function ConvBody(props: ConvBodyProps) {
       <ImageViewer item={preview} onClose={() => setPreview(null)} />
       <ToolSheet rows={tools ? tools.rows : null} idx={tools ? tools.idx : null} onClose={() => setTools(null)} />
       <ConversationListSheet
+        onVault={features.includes('vault') && host != null ? () => openVault({ wsId: props.wsId || '', name: props.wsName || '', cwd, host: Number(host) }) : undefined}
         visible={listOpen}
         onClose={() => setListOpen(false)}
         host={host}
@@ -770,12 +809,22 @@ export default function ConvBody(props: ConvBodyProps) {
           <SheetRow icon={<MagnifyingGlass size={20} color={C.text2} />} label={i18n.t('대화에서 찾기')}
             onPress={() => { setMoreOpen(false); setTimeout(() => setSearchOpen(true), 250); }} />
         ) : null}
+        {features.includes('vault') && host != null ? (
+          <SheetRow icon={<ClockCounterClockwise size={20} color={C.text2} />} label={i18n.t('세션 보관함')} sub={i18n.t('이 PC 의 모든 대화에서 찾기')}
+            onPress={() => { setMoreOpen(false); setTimeout(() => openVault({ wsId: props.wsId || '', name: props.wsName || '', cwd, host: Number(host) }), 280); }} />
+        ) : null}
+        {features.includes('handoff') && conv.threadId && openIn ? (
+          <SheetRow icon={<ArrowsClockwise size={20} color={C.text2} />} label={i18n.t('다른 에이전트로 이어가기')}
+            onPress={() => { setMoreOpen(false); setTimeout(() => setHandSrc({ id: conv.threadId!, agent: conv.thread?.agent || 'claude', title: conv.thread?.title || '', cwd: conv.thread?.cwd ?? cwd }), 280); }} />
+        ) : null}
         {onOpenTerminal && conv.threadId ? (
           <SheetRow icon={<TerminalWindow size={20} color={C.text2} />} label={i18n.t('터미널에서 이어가기')}
             sub={conv.working ? i18n.t('작업이 끝난 뒤에 할 수 있어요.') : i18n.t('이 대화를 새 터미널에서 계속해요.')}
             disabled={conv.working} onPress={() => { void handoff(); }} />
         ) : null}
       </Sheet>
+
+      {host != null ? <HandoffSheet src={handSrc} host={Number(host)} cwd={cwd} onClose={() => setHandSrc(null)} onDone={(id, title) => openIn?.(id, title)} /> : null}
 
       {/* 모델 — 데몬이 알려 준 목록에서만(conv.set {model}). 없으면 이 시트는 열릴 길이 없다. */}
       <Sheet visible={modelSheet} onClose={() => setModelSheet(false)} title={i18n.t('모델')} maxHeightPct={0.7} paddingHorizontal={8}>
@@ -805,6 +854,12 @@ export default function ConvBody(props: ConvBodyProps) {
           ) : null}
           <SheetRow icon={<Copy size={20} color={C.text2} />} label={copied ? i18n.t('복사됨') : i18n.t('복사')}
             onPress={() => { if (menu) { try { Clipboard.setString(menu.text); setCopied(true); } catch (_) { /* noop */ } setTimeout(() => setMenu(null), 350); } }} />
+          <SheetRow icon={<Quotes size={20} color={C.text2} />} label={i18n.t('인용')}
+            onPress={() => { const t = menu ? menu.text : ''; setMenu(null); onDraftAppend(appendQuote(draftRef.current, t)); }} />
+          {menu?.userKey && canFork && openIn ? (
+            <SheetRow icon={<GitFork size={20} color={C.text2} />} label={i18n.t('고쳐서 다시 보내기')} sub={i18n.t('이 말 앞까지를 새 대화로 열고 입력칸에 넣어요')}
+              onPress={() => { const k = menu!.userKey!; setMenu(null); void doFork(k, 'before'); }} />
+          ) : null}
           <SheetRow icon={<TextAa size={20} color={C.text2} />} label={i18n.t('텍스트 선택')}
             onPress={() => { const t = menu ? menu.text : ''; setMenu(null); setTimeout(() => setSelectText(t), 250); }} />
           <SheetRow icon={<ShareNetwork size={20} color={C.text2} />} label={i18n.t('공유')}

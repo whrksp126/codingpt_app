@@ -1,4 +1,4 @@
-import React, { useEffect, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import ConvBody, { type ConvBodyProps } from './ConvBody';
 import convService from '../../services/convService';
@@ -35,7 +35,9 @@ export default function ChatSurface({
   useEffect(() => { if (online) void convService.refreshHostCaps(); }, [online]);
   // 이 대화를 **보고 있다** = 그 대화의 알림은 읽은 것이다(터미널 탭을 실제로 봤을 때 읽음 처리하는 것과 같은 규칙).
   //  안 하면 채팅에서 승인까지 끝냈는데도 탭의 점과 알림 배지가 남는다.
-  const { notifications, markNotifRead } = useWorkspaceShell();
+  const { notifications, markNotifRead, openChatThread } = useWorkspaceShell();
+  const wsId = ws.id;
+  const openThread = useCallback((id: string, t: string) => openChatThread(wsId, id, t), [openChatThread, wsId]);
   useEffect(() => {
     if (!active || !threadId) return;
     const ids = notifications.filter((n) => !n.read && n.threadId === threadId).map((n) => n.id);
@@ -50,6 +52,8 @@ export default function ChatSurface({
       supported={supported}
       account={(user as { id?: string | number } | null)?.id ?? null}
       wsName={ws.name}
+      wsId={wsId}
+      onOpenThread={openThread}
       threadId={threadId}
       title={title}
       initialDraft={draft}

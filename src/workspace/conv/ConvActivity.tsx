@@ -4,7 +4,7 @@ import Animated, {
   Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, cancelAnimation,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { CaretRight, CaretLeft, Copy, Check, Robot, SpeakerHigh, Stop, WarningCircle } from '../../components/icons';
+import { CaretRight, CaretLeft, CaretDown, Copy, Check, Robot, GitFork, ListChecks, CheckCircle, CircleDashed, Target, SpeakerHigh, Stop, WarningCircle } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -308,7 +308,7 @@ export const AgentReportCard = memo(function AgentReportCard({ msg, onOpenFile, 
 
 // ── 턴 끝 줄: [복사] [읽어 주기] · 걸린 시간 ─────────────────────────────────
 
-export const TurnActions = memo(function TurnActions({ id, text, summary }: { id: string; text?: string; summary: string }) {
+export const TurnActions = memo(function TurnActions({ id, text, summary, onFork }: { id: string; text?: string; summary: string; onFork?: () => void }) {
   useTheme();
   const C = v2.colors;
   const speaking = useSpeaking(id);
@@ -331,9 +331,116 @@ export const TurnActions = memo(function TurnActions({ id, text, summary }: { id
               {speaking ? <Stop size={16} color={C.text2} weight="fill" /> : <SpeakerHigh size={16} color={C.text3} />}
             </PressableScale>
           ) : null}
+          {onFork ? (
+            <PressableScale onPress={() => { haptic.select(); onFork(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={i18n.t('여기서 갈래 만들기')} style={{ padding: 6 }}>
+              <GitFork size={16} color={C.text3} />
+            </PressableScale>
+          ) : null}
         </>
       ) : null}
       {summary ? <Text style={{ color: C.textDim, fontSize: v2.font.size.caption, marginLeft: text ? 6 : 6 }}>{summary}</Text> : null}
+    </View>
+  );
+});
+
+// ── 서브에이전트(Orca SubagentRun) — 점·이름·상태 한 줄, 누르면 한 일이 아래에 펼쳐진다 ──
+export const AgentRun = memo(function AgentRun({ row, items: children, onOpen }: { row: ChatRowModel; items: ChatRowModel[]; onOpen: (rows: ChatRowModel[], idx: number | null) => void }) {
+  useTheme();
+  const C = v2.colors;
+  const [open, setOpen] = useState(false);
+  const res = row.result;
+  const tools = children.filter((c) => c.msg.kind === 'tool_use').length;
+  const word = !res ? i18n.t('작업 중') : res.ok === false ? i18n.t('실패') : i18n.t('끝남');
+  const name = toolTarget(row.msg);
+  return (
+    <View>
+      <PressableScale onPress={() => { haptic.select(); setOpen((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${name} ${word}`}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 34 }}>
+        <Robot size={15} color={C.text3} />
+        {!res ? <Spark size={11} /> : <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: res.ok === false ? C.error : C.textDim }} />}
+        <Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: v2.font.size.small }}>{name}</Text>
+        <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{word}{tools ? ' · ' + i18n.t('도구 {n}개', { n: tools }) : ''}</Text>
+        {open ? <CaretDown size={12} color={C.textDim} /> : <CaretRight size={12} color={C.textDim} />}
+      </PressableScale>
+      {open ? (
+        <Animated.View entering={FadeIn.duration(140)} style={{ marginLeft: 7, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: C.border, gap: 4, paddingBottom: 4 }}>
+          {children.map((c) => (c.msg.kind === 'tool_use' ? <ActivityLine key={c.key} row={c} onOpen={onOpen} />
+            : c.msg.kind === 'thinking' ? (String(c.msg.text || '').trim() ? <ThinkingLine key={c.key} text={c.msg.text} /> : null)
+              : c.msg.kind === 'text' && c.msg.text ? <ChatMarkdown key={c.key} text={c.msg.text} /> : null))}
+          {res ? <PressableScale onPress={() => onOpen([row], 0)} hitSlop={6} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 6 }}><Text style={{ color: C.text2, fontSize: v2.font.size.small, textDecorationLine: 'underline' }}>{i18n.t('보고 보기')}</Text></PressableScale> : null}
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+});
+
+// ── 턴이 바꾼 파일(Orca TurnDiffRollup) ──
+const TDIFF_LIMIT = 6;
+export const TurnDiff = memo(function TurnDiff({ diff, onOpenFile }: { diff: { files: { path: string; add: number; del: number }[]; add: number; del: number }; onOpenFile?: (p: string) => void }) {
+  useTheme();
+  const C = v2.colors;
+  const [all, setAll] = useState(false);
+  const files = all ? diff.files : diff.files.slice(0, TDIFF_LIMIT);
+  const cnt = (f: { add: number; del: number }) => (
+    <Text style={{ fontSize: v2.font.size.caption }}>
+      {f.add ? <Text style={{ color: C.accent }}>+{f.add}</Text> : null}{f.add && f.del ? ' ' : ''}{f.del ? <Text style={{ color: C.error }}>−{f.del}</Text> : null}
+    </Text>
+  );
+  return (
+    <View style={{ borderWidth: 1, borderColor: C.border, borderRadius: v2.radius.lg, paddingVertical: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 6 }}>
+        <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{i18n.t('파일 {n}개 변경', { n: diff.files.length })}</Text>
+        {cnt(diff)}
+      </View>
+      {files.map((f) => {
+        const name = f.path.split(/[\\/]/).pop() || f.path;
+        return (
+          <PressableScale key={f.path} onPress={() => { haptic.select(); onOpenFile?.(f.path); }} disabled={!onOpenFile} accessibilityRole="button" accessibilityLabel={`${f.path} +${f.add} -${f.del}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12 }}>
+            <Text numberOfLines={1} style={{ maxWidth: '62%', color: C.text, fontSize: v2.font.size.small, fontFamily: mono() }}>{name}</Text>
+            <Text numberOfLines={1} ellipsizeMode="head" style={{ flex: 1, color: C.textDim, fontSize: v2.font.size.caption, textAlign: 'right' }}>{f.path.slice(0, Math.max(0, f.path.length - name.length))}</Text>
+            {cnt(f)}
+          </PressableScale>
+        );
+      })}
+      {diff.files.length > files.length ? (
+        <PressableScale onPress={() => setAll(true)} accessibilityRole="button" style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 12 }}>
+          <Text style={{ color: C.text2, fontSize: v2.font.size.small }}>{i18n.t('{n}개 더 보기', { n: diff.files.length - files.length })}</Text>
+        </PressableScale>
+      ) : null}
+    </View>
+  );
+});
+
+// ── 할 일 도크(Orca DockedTaskList) — 컴포저 바로 위, 접힌 한 줄 ──
+export const TaskDock = memo(function TaskDock({ list }: { list: { tasks: { content: string; status: string }[]; done: number } }) {
+  useTheme();
+  const C = v2.colors;
+  const [open, setOpen] = useState(false);
+  const cur = list.tasks.find((x) => x.status === 'in_progress');
+  return (
+    <View style={{ marginHorizontal: 10, marginTop: 8, borderWidth: 1, borderColor: C.border, borderRadius: v2.radius.lg, backgroundColor: C.elevated }}>
+      <PressableScale onPress={() => { haptic.select(); setOpen((v) => !v); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={i18n.t('할 일')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 12 }}>
+        <ListChecks size={16} color={C.text3} />
+        <Text style={{ color: C.text2, fontSize: v2.font.size.small, fontWeight: '600' }}>{i18n.t('할 일')}</Text>
+        <Text numberOfLines={1} style={{ flex: 1, color: C.textDim, fontSize: v2.font.size.small }}>{open || !cur ? '' : cur.content}</Text>
+        <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{list.done}/{list.tasks.length}</Text>
+        {open ? <CaretDown size={13} color={C.textDim} /> : <CaretRight size={13} color={C.textDim} />}
+      </PressableScale>
+      {open ? (
+        <ScrollView style={{ maxHeight: 190 }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 10, gap: 6 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          {list.tasks.map((x, i) => {
+            const Ic = x.status === 'completed' ? CheckCircle : x.status === 'in_progress' ? Target : CircleDashed;
+            return (
+              <View key={i} style={{ flexDirection: 'row', gap: 8 }}>
+                <Ic size={15} color={x.status === 'in_progress' ? C.text : C.text3} style={{ marginTop: 2 }} />
+                <Text style={{ flex: 1, color: x.status === 'in_progress' ? C.text : x.status === 'completed' ? C.textDim : C.text2, fontWeight: x.status === 'in_progress' ? '500' : '400', textDecorationLine: x.status === 'completed' ? 'line-through' : 'none', fontSize: v2.font.size.small, lineHeight: 19 }}>{x.content}</Text>
+              </View>
+            );
+          })}
+        </ScrollView>
+      ) : null}
     </View>
   );
 });

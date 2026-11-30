@@ -61,6 +61,8 @@ import {
   Gauge as LGauge,
   Gift as LGift,
   GitBranch as LGitBranch,
+  GitFork as LGitFork,
+  Quote as LQuote,
   Globe as LGlobe,
   GraduationCap as LGraduationCap,
   History as LHistory,
@@ -218,6 +220,8 @@ export const Gear = wrap(LSettings);
 export const GearSix = wrap(LSettings);
 export const Gift = wrap(LGift);
 export const GitBranch = wrap(LGitBranch);
+export const GitFork = wrap(LGitFork);
+export const Quotes = wrap(LQuote);
 export const Globe = wrap(LGlobe);
 export const GraduationCap = wrap(LGraduationCap);
 export const House = wrap(LHouse);

@@ -39,6 +39,7 @@ import TasksDashboardHost from '../workspace/tasks/TasksDashboardHost';
 import NewTaskSheet from '../workspace/tasks/NewTaskSheet';
 import IssuesHost from '../workspace/issues/IssuesHost';
 import JumpHost from '../workspace/jump/JumpHost';
+import VaultHost from '../workspace/conv/VaultHost';
 import GitHost from '../workspace/git/GitHost';
 import HomeHost, { HomeTabBar } from '../workspace/home/HomeHost';
 import ChannelsHost from '../workspace/channels/ChannelsHost';
@@ -183,6 +184,8 @@ function ShellLayout() {
           <HomeTabBar />
           {/* Git(변경·PR) — 위 장소들과 홈을 덮는 전체 화면. 여는 쪽은 gitUi.openGit. */}
           <GitHost />
+          {/* 세션 보관함 — 전체 화면 모달. 여는 쪽은 convUi.openVault. */}
+          <VaultHost />
           {/* 새 알림 도착 효과음(포그라운드) — 0x0 히든 플레이어 */}
           <NotifSound />
           {/* 내 정보 시트(아래) → 드로어(위) 순서로 오버레이. */}

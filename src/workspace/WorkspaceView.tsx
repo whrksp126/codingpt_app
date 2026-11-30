@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { View, Text, Pressable, PanResponder, LayoutChangeEvent, useWindowDimensions, ActivityIndicator, Linking } from 'react-native';
+import { Alert, View, Text, Pressable, PanResponder, LayoutChangeEvent, useWindowDimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openHome } from './home/homeUi';
-import { GitBranch, SidebarSimple, House, Bell, Plus, ListBullets } from '../components/icons';
+import { DotsThree, GitBranch, SidebarSimple, House, Bell, Plus, ListBullets } from '../components/icons';
 import IdeBody from './IdeBody';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PressableScale from '../components/ui/PressableScale';
@@ -27,6 +27,8 @@ import { LinkBreak } from '../components/icons';
 import AddTerminalMenu from './AddTerminalMenu';
 import AddSurfaceSheet from './AddSurfaceSheet';
 import { openGit, gitTargetOf } from './git/gitUi';
+import { MenuSheet, TextSheet, type MenuItem } from './git/GitSheets';
+import { openVault } from './conv/convUi';
 import PortsSheet from './PortsSheet';
 import { openJump, setJumpWorkspace } from './jump/jumpUi';
 import { commandById, commandForCombo } from '../palette/commands';
@@ -345,6 +347,8 @@ export default function WorkspaceView() {
     void applyDrop(meta, drop);
   }, [computeDrop, applyDrop]);
   // 웹뷰가 잡은 단축키를 실행할 함수(정의는 아래) — memo 순서 때문에 ref 로 잇는다.
+  const [moreItems, setMoreItems] = useState<MenuItem[] | null>(null);
+  const [renameSpec, setRenameSpec] = useState<any>(null);
   const runComboRef = useRef<(combo: string) => void>(() => { /* 준비 전 입력은 무시 */ });
 
   const cb: PaneCallbacks = React.useMemo(() => ({
@@ -514,6 +518,7 @@ export default function WorkspaceView() {
     'ws.addChat': () => smartAddRef.current?.('chat'),
     'ws.ports': () => setPortsSheet(true),
     'git.changes': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openGit(g); },
+    'conv.vault': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openVault(g); },
     'git.checks': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openGit(g, 'pr'); },
     'pane.close': () => SRef.current.closeFocused(),
     'sidebar.toggle': () => onOpenSidebarRef.current?.(),
@@ -756,6 +761,39 @@ export default function WorkspaceView() {
     }
   }
 
+  // ── 헤더 ⋯ (Orca MobileSessionHeaderMoreMenu + 탭 시트) — 파일·변경·체크·보관함·포트 + 지금 탭 ──
+  const openMore = () => {
+    const w = wsRef.current; const r = rtRef.current;
+    if (!w || !r) return;
+    collapseKeyAssist();
+    const leaf: any = r.focusId ? T.findLeaf(r.layout, r.focusId) : null;
+    const tabs: T.TerminalTab[] | null = leaf && leaf.kind === 'terminal' ? leaf.tabs : null;
+    const tab = tabs ? tabs[leaf.active] : null;
+    const g = gitTargetOf(w, S.wsDisplayName(w));
+    const closeOthers = () => {
+      const terms = tabs!.filter((x, i) => i !== leaf.active && (!x.kind || x.kind === 'term'));
+      const run = () => {
+        for (const x of terms) if (typeof x.win === 'number') daemonService.closeTerminal(w.localPath || '', x.win, w.hostDeviceId ?? null).catch(() => { /* 리컨실이 맞춘다 */ });
+        S.setTerminalTabs(leaf.id, [tab!], 0);
+      };
+      if (!terms.length) { run(); return; }
+      Alert.alert(i18n.t('다른 탭 닫기'), i18n.t('터미널 {n}개가 모든 기기에서 끝납니다. 돌고 있는 작업도 멈춰요.', { n: terms.length }), [{ text: i18n.t('취소'), style: 'cancel' }, { text: i18n.t('닫기'), style: 'destructive', onPress: run }]);
+    };
+    setMoreItems([
+      { label: i18n.t('파일'), run: () => setTreeOpen(true) },
+      ...(g ? [{ label: i18n.t('변경'), run: () => openGit(g) }, { label: i18n.t('체크와 리뷰'), hint: i18n.t('PR 검사·댓글'), run: () => openGit(g, 'pr') }, { label: i18n.t('세션 보관함'), hint: i18n.t('이 PC 의 모든 대화에서 찾고 이어 가기'), run: () => openVault(g) }] : []),
+      { label: i18n.t('열린 포트'), run: () => setPortsSheet(true) },
+      { label: i18n.t('새 탭'), run: () => setAddSheet(true) },
+      ...(tab && tabs ? [
+        null,
+        { head: i18n.t('지금 탭') },
+        { label: i18n.t('이름 변경'), run: () => setRenameSpec({ title: i18n.t('탭 이름'), value: tab.label || '', ok: i18n.t('저장'), onSubmit: (v: string) => S.setTerminalTabs(leaf.id, tabs.map((x, i) => (i === leaf.active ? { ...x, label: v.slice(0, 60) } : x)), leaf.active) }) },
+        ...(tab.label ? [{ label: i18n.t('원래 이름으로'), run: () => S.setTerminalTabs(leaf.id, tabs.map((x, i) => (i === leaf.active ? { ...x, label: undefined } : x)), leaf.active) }] : []),
+        ...(tabs.length > 1 ? [{ label: i18n.t('다른 탭 닫기'), danger: true, run: closeOthers }] : []),
+      ] : []),
+    ] as MenuItem[]);
+  };
+
   return (
     // 상단 세이프에어리어 인셋을 헤더와 같은 surface 로(사이드바 인셋과 색 통일)
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.surface }}>
@@ -787,9 +825,13 @@ export default function WorkspaceView() {
             <View style={{ width: 1, height: 18, backgroundColor: C.border, marginHorizontal: 6 }} />
           </View>
         ) : null}
-        <Text numberOfLines={1} style={{ flexShrink: 1, color: C.text, fontSize: v2.font.size.h2, fontWeight: '600', fontFamily: v2.font.sans }}>
-          {ws ? ws.name : i18n.t('워크스페이스')}
-        </Text>
+        {/* 제목 + 요약 한 줄(Orca MobileSessionTitleBlock) — 어느 PC 의 무엇이 열려 있는지. */}
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: C.text, fontSize: ws ? v2.font.size.body : v2.font.size.h2, fontWeight: '600', fontFamily: v2.font.sans }}>
+            {ws ? S.wsDisplayName(ws) : i18n.t('워크스페이스')}
+          </Text>
+          {ws && rt ? <Text numberOfLines={1} style={{ color: C.textDim, fontSize: v2.font.size.caption, fontFamily: v2.font.sans }}>{sessionMeta(ws, rt, S.devices, hostOffline)}</Text> : null}
+        </View>
         {ws && isTaskWorkspace(ws) && ws.localPath ? <TaskWsBadge localPath={ws.localPath} /> : null}
         <View style={{ flex: 1 }} />
         {/* 헤더 우측 = [+] (검색은 홈·호스트 화면으로 옮겼다 2026-11-30 — 단축키는 그대로 · PC workspace-view.js 미러).
@@ -800,6 +842,7 @@ export default function WorkspaceView() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: hostOffline ? 0.34 : 1 }}>
             <IconButton icon={GitBranch} accessibilityLabel={i18n.t('Git 변경 보기')} onPress={() => { const g = gitTargetOf(ws, S.wsDisplayName(ws)); if (g) openGit(g); }} />
             <IconButton icon={Plus} accessibilityLabel={i18n.t('추가')} onPress={() => setAddSheet(true)} />
+            <IconButton icon={DotsThree} accessibilityLabel={i18n.t('더 보기')} onPress={openMore} />
           </View>
         ) : null}
       </View>
@@ -891,6 +934,8 @@ export default function WorkspaceView() {
         ) : null}
       </View>
       </View>
+      <MenuSheet title={ws ? S.wsDisplayName(ws) : ''} items={moreItems} onClose={() => setMoreItems(null)} />
+      <TextSheet spec={renameSpec} onClose={() => setRenameSpec(null)} />
       <AddSurfaceSheet
         visible={addSheet}
         hideChat={convOff}
@@ -922,6 +967,20 @@ export default function WorkspaceView() {
       ) : null}
     </SafeAreaView>
   );
+}
+
+/** 헤더 둘째 줄 — "PC 이름 · 에이전트 n · 탭 n" (꺼져 있으면 그 말이 먼저). */
+function sessionMeta(ws: any, rt: any, devices: any[], offline: boolean): string {
+  let tabs = 0; let agents = 0;
+  const walk = (n: any) => {
+    if (!n) return;
+    if (n.first) { walk(n.first); walk(n.second); return; }
+    if (n.kind !== 'terminal') { tabs += 1; if (n.kind === 'chat') agents += 1; return; }
+    for (const t of n.tabs || []) { tabs += 1; if (t.kind === 'chat' || t.agent === true) agents += 1; }
+  };
+  walk(rt.layout);
+  const pc = (devices || []).find((d: any) => Number(d.id) === Number(ws.hostDeviceId));
+  return [offline ? i18n.t('PC 연결 끊김') : '', pc?.name || pc?.deviceName || '', agents ? i18n.t('에이전트 {n}', { n: agents }) : '', i18n.t('탭 {n}', { n: tabs })].filter(Boolean).join(' · ');
 }
 
 /** 새 터미널 탭에 실을 실행 지시 — 인자는 에이전트가 있을 때만 뜻이 있다. */

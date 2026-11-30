@@ -15,7 +15,8 @@ import {
   type ConvAttachment, type ConvItem, type LiveBlock, type Outgoing,
 } from './convModel';
 import { renderParts } from './streamMarkdown';
-import { ActivityGroup, ActivityLine, AgentReportCard, Breathing, Spark, ThinkingLine, TurnActions } from './ConvActivity';
+import { ActivityGroup, ActivityLine, AgentReportCard, Breathing, Spark, ThinkingLine, TurnActions, AgentRun, TurnDiff } from './ConvActivity';
+import { userFolds } from './convExtra';
 import type { ChatRowModel } from '../chatModel';
 import * as i18n from '../../i18n/index.ts';
 
@@ -303,7 +304,9 @@ export interface RowHandlers {
   onRetry: (clientId: string) => void;
   onDiscard: (clientId: string) => void;
   /** 길게 누르기 — 복사·선택·공유 메뉴를 연다. */
-  onMenu: (a: { text: string; ts: number }) => void;
+  onMenu: (a: { text: string; ts: number; userKey?: string }) => void;
+  /** 갈래를 낼 수 있을 때만 — 이 답변까지를 담은 새 대화. */
+  onFork?: (msgKey: string) => void;
   /** 서버가 실패로 적은 내 메시지 — 같은 clientId 로 다시 보낸다 / 이 기기에서 감춘다. */
   onRetryFailed: (msgKey: string) => void;
   onHideFailed: (msgKey: string) => void;
@@ -313,6 +316,19 @@ export interface RowHandlers {
   onDetail?: (msgKey: string) => Promise<void>;
   /** 도구 줄을 눌렀다 — 상세 시트(목록 → 명령어·출력). idx = 바로 펼칠 항목(null 이면 목록). */
   onOpenTools?: (rows: ChatRowModel[], idx: number | null) => void;
+}
+
+function UserFold({ children }: { children: React.ReactNode }) {
+  const C = v2.colors;
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <View style={open ? undefined : { maxHeight: 176, overflow: 'hidden' }}>{children}</View>
+      <PressableScale onPress={() => setOpen((v) => !v)} hitSlop={6} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ alignSelf: 'flex-end', paddingHorizontal: 8, paddingVertical: 5 }}>
+        <Text style={{ color: C.text3, fontSize: v2.font.size.caption }}>{open ? i18n.t('접기') : i18n.t('전체 보기')}</Text>
+      </PressableScale>
+    </View>
+  );
 }
 
 export const ConvRow = memo(function ConvRow({ item, animate, offline, h, hit = 0, q = '' }: {
@@ -336,7 +352,11 @@ export const ConvRow = memo(function ConvRow({ item, animate, offline, h, hit = 
     const at = fmtClock(item.mark.ts);
     if (!s && !at && !item.text) return null;
     // 턴 끝 — 답변 바로 아래 [복사] [읽어 주기] + 걸린 시간(Claude 앱 문법).
-    body = <TurnActions id={item.key} text={item.text} summary={[s, at].filter(Boolean).join(' · ')} />;
+    body = <TurnActions id={item.key} text={item.text} summary={[s, at].filter(Boolean).join(' · ')} onFork={h.onFork && item.forkKey ? () => h.onFork!(item.forkKey!) : undefined} />;
+  } else if (item.t === 'tdiff') {
+    body = <TurnDiff diff={item.diff} onOpenFile={h.onOpenFile} />;
+  } else if (item.t === 'agent') {
+    body = <AgentRun row={item.row} items={item.children} onOpen={h.onOpenTools || (() => {})} />;
   } else if (item.t === 'notice') {
     const err = item.mark.level === 'error';
     // 아는 code 는 우리 문구로 — 데몬의 글은 한국어뿐이다(다른 언어 화면에서 그 줄만 한국어로 남는다).
@@ -373,18 +393,20 @@ export const ConvRow = memo(function ConvRow({ item, animate, offline, h, hit = 
     const row = own && att
       ? <ConvUserBubble body={att.body} files={att.files} media={h.media} q={q} />
       : <ChatRow row={item.row} onOpenFile={h.onOpenFile} media={h.media} />;
+    // 긴 내 말은 접는다(Orca: 8줄·600자 초과 → 176px 에서 자른다). 검색 중에는 펴 둔다.
+    const folds = !item.row.group && m.role === 'user' && m.kind === 'text' && !hit && userFolds(att ? att.body : item.text);
     const cut = !item.row.group && !!m.truncated && m.role === 'assistant' && !!h.onDetail;
     body = (
       <>
         {talk ? (
           // 길게 누르기는 말(사용자·에이전트의 글)에만 — 도구 줄은 누르면 펼쳐지는 자기 동작이 있다.
           <Pressable
-            onLongPress={() => h.onMenu({ text: item.text, ts: item.ts })}
+            onLongPress={() => h.onMenu({ text: item.text, ts: item.ts, userKey: item.userKey })}
             delayLongPress={380}
             accessibilityHint={i18n.t('길게 눌러 복사·공유')}
             style={{ opacity: item.queued || item.failed ? 0.6 : 1 }}
           >
-            {row}
+            {folds ? <UserFold>{row}</UserFold> : row}
           </Pressable>
         ) : row}
         {cut ? <DetailButton msgKey={item.row.key} onDetail={h.onDetail!} /> : null}

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, ActivityIndicator } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { ChatCircle, TerminalWindow, Plus, X, Trash } from '../../components/icons';
+import { MagnifyingGlass, ChatCircle, TerminalWindow, Plus, X, Trash } from '../../components/icons';
 
 import { v2, tint } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
@@ -29,8 +29,10 @@ import * as i18n from '../../i18n/index.ts';
 // 색: 상태 점만 색을 쓴다(부름 표시 = 상태 신호). 나머지는 명암.
 
 export default function ConversationListSheet({
-  visible, onClose, host, cwd, account, currentId, onOpen, onNew,
+  visible, onClose, host, cwd, account, currentId, onOpen, onNew, onVault,
 }: {
+  /** 세션 보관함(모든 폴더·에이전트). 못 쓰는 PC 면 없다. */
+  onVault?: () => void;
   visible: boolean;
   onClose: () => void;
   host: number | null;
@@ -242,6 +244,7 @@ export default function ConversationListSheet({
       header={(
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingBottom: 8, gap: 8 }}>
           <Text accessibilityRole="header" style={{ flex: 1, fontSize: v2.font.size.h2, fontWeight: '600', color: C.text, fontFamily: v2.font.sans }}>{i18n.t('대화')}</Text>
+          {onVault ? <IconButton icon={MagnifyingGlass} onPress={() => { onClose(); setTimeout(onVault, 280); }} accessibilityLabel={i18n.t('모든 대화에서 찾기')} /> : null}
           <Button
             label={i18n.t('새 대화')}
             size="sm"

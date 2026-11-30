@@ -30,6 +30,8 @@ export const COMMANDS: CommandDef[] = [
   // Git 화면(변경·체크) — PC 는 오른쪽 패널, 폰은 전체 화면.
   { id: 'git.changes', key: 'Mod+Shift+G', scope: 'workspace', group: 'open', pc: true, app: true, palette: true },
   { id: 'git.checks', key: null, scope: 'workspace', group: 'open', pc: true, app: true, palette: true },
+  // 세션 보관함 — 이 PC 의 모든 대화(여러 에이전트)를 찾는다.
+  { id: 'conv.vault', key: null, scope: 'workspace', group: 'open', pc: true, app: true, palette: true },
 
   { id: 'ws.addTerminal', key: 'Mod+T', scope: 'workspace', group: 'add', pc: true, app: true, palette: true },
   { id: 'ws.addIde', key: 'Mod+E', scope: 'workspace', group: 'add', pc: true, app: true, palette: true },

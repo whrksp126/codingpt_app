@@ -37,6 +37,9 @@ export interface ChatTool {
   argsPreview?: string;
   argsBytes?: number;
   id?: string | null;   // tool_use id — tool_result 와 짝짓는 키
+  /** 할 일 목록(TodoWrite·update_plan)과 낱개 변경(TaskCreate/TaskUpdate) — 데몬이 내용·상태만 싣는다. */
+  todos?: { content: string; status: string }[];
+  task?: { op: string; id?: string; subject?: string; status?: string };
 }
 
 /** tool_result 요약 — 본문은 앞/뒤 조각 프리뷰(전문은 chat.detail 온디맨드). */

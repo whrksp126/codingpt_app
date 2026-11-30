@@ -18,14 +18,14 @@ import type { ConvFrame, ConvOpenResult, ConvEvent, Thread } from '../workspace/
 export const CONV_CAP = 'conv.v1';
 
 /** back 릴레이 타임아웃(§8). 클라 HTTP 타임아웃은 이 값 + 5초 — back 의 TIMEOUT 이 먼저 도착해야 사유가 code 로 온다. */
-const SLOW = new Set(['conv.create', 'conv.send', 'conv.queue', 'conv.open', 'conv.adopt', 'conv.toTerminal', 'conv.file']);
+const SLOW = new Set(['conv.create', 'conv.send', 'conv.queue', 'conv.open', 'conv.adopt', 'conv.toTerminal', 'conv.file', 'conv.fork', 'conv.vault', 'conv.handoff']);
 const CLIENT_MARGIN_MS = 5000;
 export function convTimeoutMs(method: string): number {
   return (SLOW.has(method) ? 30000 : 15000) + CLIENT_MARGIN_MS;
 }
 
 /** 읽기 — 전송 실패(도메인 code 아님)면 1회 다시 부른다. 변이는 자동으로 다시 보내지 않는다. */
-const READS = new Set(['conv.caps', 'conv.list', 'conv.open', 'conv.since', 'conv.before', 'conv.detail', 'conv.commands', 'conv.file']);
+const READS = new Set(['conv.caps', 'conv.list', 'conv.open', 'conv.since', 'conv.before', 'conv.detail', 'conv.commands', 'conv.file', 'conv.vault']);
 const RETRYABLE = new Set(['TIMEOUT', 'NETWORK']);
 
 export class ConvError extends Error {
@@ -91,7 +91,10 @@ export async function convRpc<T = any>(method: string, params: Record<string, un
 export interface ConvCaps {
   enabled: boolean;
   /** models = 그 에이전트가 고를 수 있는 모델(데몬이 알려 줄 때만 — 문자열 또는 {id,label}). */
-  agents: { id: string; label: string; available: boolean; version?: string | null; models?: Array<string | { id?: string; label?: string }> | null }[];
+  agents: { id: string; label: string; available: boolean; version?: string | null; models?: Array<string | { id?: string; label?: string }> | null;
+    /** 그 에이전트가 받는 모드·갈래 가능 여부(0.1.433+ 데몬). */ modes?: string[]; canFork?: boolean }[];
+  /** 이 데몬이 아는 덧기능('fork'|'vault'|'handoff'). 구 데몬은 없다 → 입구를 감춘다. */
+  features?: string[];
   modes: string[];
   maxLive: number;
   /** 고를 수 있는 모델 — 데몬이 알려 줄 때만(없으면 모델 변경 입구를 감춘다). 문자열 또는 {id,label}. */
@@ -110,8 +113,20 @@ export const list = (host: number | null, p: { cwd?: string; limit?: number; inc
 export const create = (host: number | null, p: { cwd: string; agent?: string; mode?: string; model?: string; effort?: string; text?: string; clientId?: string; attachments?: unknown[] }) =>
   convRpc<{ thread: Thread; seq?: number }>('conv.create', p as Record<string, unknown>, host);
 // cwd — 우리 색인에 없는 대화(목록의 external:true = 터미널에서 만든 대화)를 처음 열 때 데몬이 세션 파일을 찾는 근거다(§4).
-export const open = (host: number | null, threadId: string, o: { limit?: number; cwd?: string } = {}) =>
-  convRpc<ConvOpenResult>('conv.open', { threadId, ...(o.limit ? { limit: o.limit } : {}), ...(o.cwd ? { cwd: o.cwd } : {}) }, host);
+export const open = (host: number | null, threadId: string, o: { limit?: number; cwd?: string; agent?: string } = {}) =>
+  convRpc<ConvOpenResult>('conv.open', { threadId, ...(o.limit ? { limit: o.limit } : {}), ...(o.cwd ? { cwd: o.cwd } : {}), ...(o.agent ? { agent: o.agent } : {}) }, host);
+/** 갈래 — key 가 든 턴까지(after) 또는 그 말 앞까지(before, draft 를 돌려준다). */
+export const fork = (host: number | null, p: { threadId: string; key: string; at: 'after' | 'before'; clientId: string }) =>
+  convRpc<{ thread: Thread; draft?: string }>('conv.fork', p, host);
+export interface VaultItem {
+  id: string; sid: string; agent: string; cwd: string | null; dir?: string; folder?: string; branch?: string | null; title: string; first?: string; last?: string;
+  lastAt: number; createdAt?: number | null; msgs?: number; owner?: string | null; state?: string | null; openable: boolean;
+  snippet?: { role: string; text: string }; hits?: number;
+}
+export const vault = (host: number | null, p: { q?: string; cwd?: string; agent?: string; sort?: string; limit?: number; offset?: number }) =>
+  convRpc<{ items: VaultItem[]; total: number; counts: Record<string, number>; indexing: { left: number; total: number } | null }>('conv.vault', p, host);
+export const handoff = (host: number | null, p: { threadId: string; srcAgent?: string; srcCwd?: string | null; cwd: string; agent: string; mode: string; text?: string; clientId: string }) =>
+  convRpc<{ thread: Thread }>('conv.handoff', p, host);
 export const since = (host: number | null, threadId: string, sinceSeq: number) =>
   convRpc<ConvOpenResult>('conv.since', { threadId, sinceSeq }, host);
 export const before = (host: number | null, threadId: string, beforeSeq: number, limit?: number) =>
@@ -147,7 +162,7 @@ export const detail = (host: number | null, threadId: string, key: string) =>
 export const commands = (host: number | null, p: { threadId?: string; cwd?: string }) =>
   convRpc<{ items: ConvCommand[] }>('conv.commands', p, host);
 export const toTerminal = (host: number | null, threadId: string) =>
-  convRpc<{ ok: boolean; cwd: string; agent?: string; command: string; args?: string[] }>('conv.toTerminal', { threadId }, host);
+  convRpc<{ ok: boolean; cwd: string; agent?: string; sid?: string; command: string; args?: string[] }>('conv.toTerminal', { threadId }, host);
 export const adopt = (host: number | null, cwd: string, tid: number) =>
   convRpc<{ thread: Thread }>('conv.adopt', { cwd, tid }, host);
 
@@ -232,7 +247,7 @@ export function _resetConvCapsForTest(): void { convCapsCache.clear(); }
 
 export default {
   CONV_CAP, convRpc, convTimeoutMs, toConvError,
-  caps, list, create, open, since, before, send, respond, interrupt, continueCut, dismissCut, queue, usage, set, stop, remove, detail, file, commands, toTerminal, adopt,
+  caps, list, create, open, since, before, send, respond, interrupt, continueCut, dismissCut, queue, usage, set, stop, remove, detail, file, commands, toTerminal, adopt, fork, vault, handoff,
   peekConvCaps, subscribeConvCaps, loadConvCaps,
   addConvEventListener, dispatchConvEvent, convListenerCount,
   hostSupportsConv, serverDisabledConv, serverForwardsLaunchArgs, refreshHostCaps, subscribeHostCaps, capsLoaded,

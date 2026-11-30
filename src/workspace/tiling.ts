@@ -50,6 +50,8 @@ export interface TerminalTab {
   // 리컨실 유예 마킹(런타임 전용) — 목록 스냅샷 부재 1틱째. 스냅샷 레이스(목록 요청 중 생성된
   //  터미널이 스냅샷에 없음)로 방금 만든 탭이 오소거되는 것을 막는 2-strike 용.
   miss?: number;
+  /** 이 기기에서 붙인 탭 이름(헤더 ⋯ → 이름 변경). 없으면 원래 이름. */
+  label?: string;
   kind?: 'term' | 'ide' | 'preview' | 'emulator' | 'chat';
   // chat 탭 상태(채팅 v2, chat-v2-design.md §10.7) — 어느 대화를 보고 있나. 없으면 아직 첫 메시지를
   //  보내지 않은 새 대화다(기기 로컬 — 공유 표면에 등록하지 않는다). 제목은 `title`, 초안은 `chatDraft`.

@@ -1318,7 +1318,7 @@ function PaneHeader({
           <DraggableTab key={`${node.id}-${i}`} node={node} i={i} active={i === node.active} focused={focused}
             kind={t.kind && t.kind !== 'term' ? t.kind : 'term'}
             agentBrand={t.kind === 'chat' ? (t.convAgent || 'claude') : undefined}
-            label={
+            label={t.label ? t.label :
               t.kind === 'ide' ? (String(t.openPath || '').split('/').pop() || i18n.t('파일'))
               : t.kind === 'emulator' ? (t.metaName || i18n.t('모바일 화면'))
               : t.kind === 'chat' ? (t.title || i18n.t('새 채팅'))

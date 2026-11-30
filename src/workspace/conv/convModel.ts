@@ -1,4 +1,5 @@
 import * as i18n from '../../i18n/index.ts';
+import { turnDiff } from './convExtra';
 import { buildRows, mediaRefOf, toolLabel, type ChatMsg, type ChatQuestion, type ChatRowModel } from '../chatModel';
 // convModel.ts — 채팅 v2(구조화 대화)의 **순수 모델**. RN 의존성 0(jest 로 직접 검증한다).
 //
@@ -782,12 +783,20 @@ export type ConvItem =
   | { t: 'msg'; key: string; row: ChatRowModel; queued: boolean; ts: number; text: string;
       /** 서버가 실패로 적은 내 메시지 — 사유 code(모르면 'UNKNOWN'). 없으면 실패가 아니다. */
       failed?: string; msgKey?: string;
+      /** 내 말의 메시지 key(고쳐서 다시 보내기). */
+      userKey?: string;
       /** 생각 줄 — 생각에 든 시간(다음 행까지, ms). 모르면 없다. */
       dur?: number }
   | { t: 'turn'; key: string; mark: ConvMark;
       /** 이 턴에서 에이전트가 한 말(복사·읽어 주기 대상). 없으면 버튼을 그리지 않는다. */
-      text?: string }
+      text?: string;
+      /** 갈래를 낼 자리 — 이 턴의 마지막 메시지 key. */
+      forkKey?: string }
   | { t: 'notice'; key: string; mark: ConvMark }
+  /** 서브에이전트에게 맡긴 일 — 한 줄로 접고 누르면 한 일이 펼쳐진다. */
+  | { t: 'agent'; key: string; row: ChatRowModel; children: ChatRowModel[] }
+  /** 턴이 바꾼 파일 묶음. */
+  | { t: 'tdiff'; key: string; diff: { files: { path: string; add: number; del: number }[]; add: number; del: number } }
   | { t: 'out'; key: string; item: Outgoing };
 
 /** 행 재사용 캐시 — 같은 재료로 만든 행은 **같은 객체**를 돌려줘 memo 된 행이 다시 그려지지 않게 한다. */
@@ -856,6 +865,7 @@ function localOutput(m: ConvMsg): ConvMsg {
 export const CONV_GROUP_MIN = 2;
 export function buildItems(state: ConvState, cache?: ItemCache): ConvItem[] {
   const chat: ChatMsg[] = [];
+  const editAt: Record<number, { msg: ChatMsg; res: unknown }> = {};
   const keyOfSeq = new Map<number, string>();
   const src = new Map<number, ConvMsg>();
   const hideFailed = new Set(state.outbox.map((o) => o.clientId));
@@ -892,15 +902,44 @@ export function buildItems(state: ConvState, cache?: ItemCache): ConvItem[] {
   let mi = 0;
   // 턴의 에이전트 말 — 턴 끝 줄의 [복사]·[읽어 주기] 대상. 사람이 말하면 새로 센다.
   let said: string[] = [];
+  let edits: { msg: ChatMsg; res: unknown }[] = [];
+  let lastKey = '';
   const pushMark = (mark: ConvMark) => {
     const text = mark.kind === 'turn' ? said.join('\n\n').trim() : '';
-    if (mark.kind === 'turn') said = [];
-    out.push(markItem(mark, cache, text));
+    if (mark.kind === 'turn') {
+      said = [];
+      const diff = turnDiff(edits);
+      edits = [];
+      if (diff) out.push(reuse({ t: 'tdiff', key: 'd:' + mark.seq, diff } as ConvItem, cache));
+    }
+    const it = markItem(mark, cache, text);
+    if (it.t === 'turn' && text) it.forkKey = lastKey || undefined;
+    out.push(it);
   };
   const pushMarksBefore = (seq: number) => {
     while (mi < marks.length && marks[mi].seq < seq) pushMark(marks[mi++]);
   };
-  const rows = buildRows(chat, { groupMin: CONV_GROUP_MIN });
+  // 서브에이전트의 일은 맡긴 줄 아래로(PC conv-model ②″ 와 같은 규칙) — 본문 흐름에는 한 줄만.
+  const toolOwner = new Set(chat.filter((m) => m.kind === 'tool_use' && m.tool?.id && !src.get(m.seq)?.parent).map((m) => String(m.tool!.id)));
+  const kids = new Map<string, ChatMsg[]>();
+  const resById = new Map<string, NonNullable<ChatMsg['result']>>();
+  for (const m of chat) if (m.kind === 'tool_result' && m.result?.toolUseId) resById.set(m.result.toolUseId, m.result);
+  const childResult = new Set<string>();
+  const flow = chat.filter((m) => {
+    const p = src.get(m.seq)?.parent;
+    if (m.kind === 'tool_result' && m.result?.toolUseId && childResult.has(m.result.toolUseId)) return false;
+    if (!p || !toolOwner.has(String(p))) return true;
+    if (!kids.has(String(p))) kids.set(String(p), []);
+    kids.get(String(p))!.push(m);
+    if (m.tool?.id) childResult.add(m.tool.id);
+    return false;
+  });
+  for (const m of chat) {
+    if (m.role === 'user' && (m.kind === 'text' || m.kind === 'slash')) continue;
+    const r = m.tool?.id ? resById.get(m.tool.id) : null;
+    if (r && !src.get(m.seq)?.parent) (editAt[m.seq] = { msg: m, res: r });
+  }
+  const rows = buildRows(flow, { groupMin: CONV_GROUP_MIN });
   for (let ri = 0; ri < rows.length; ri++) {
     const raw = rows[ri];
     const m = raw.msg;
@@ -912,6 +951,13 @@ export function buildItems(state: ConvState, cache?: ItemCache): ConvItem[] {
     // 묶음 행은 마지막 구성원의 자리까지를 차지한다 — 그 사이의 표식(턴 끝)은 묶음 뒤로 간다.
     pushMarksBefore(m.seq);
     const s = src.get(m.seq);
+    for (const g of row.group || [row]) { const e = editAt[g.msg.seq]; if (e) edits.push(e); if (g.msg.kind === 'text') lastKey = keyOfSeq.get(g.msg.seq) || lastKey; }
+    const mine = !row.group && m.tool?.id ? kids.get(String(m.tool.id)) : undefined;
+    if (mine) {
+      const children = buildRows(mine, { groupMin: 9999 }).map((c) => ({ ...c, key: keyOfSeq.get(c.msg.seq) || c.key, result: c.result || (c.msg.tool?.id ? resById.get(c.msg.tool.id) : undefined) }));
+      out.push(reuse({ t: 'agent', key: 'a:' + row.key, row, children } as ConvItem, cache));
+      continue;
+    }
     const item: ConvItem = { t: 'msg', key: 'm:' + row.key, row, queued: !!s && s.status === 'queued', ts: s ? tsOf(s.ts) : 0, text: m.text || '' };
     if (m.kind === 'thinking' && !row.group) {
       const nx = rows[ri + 1];
@@ -919,6 +965,7 @@ export function buildItems(state: ConvState, cache?: ItemCache): ConvItem[] {
       const t1 = nx ? tsOf(src.get(nx.group ? nx.group[0].msg.seq : nx.msg.seq)?.ts) : 0;
       if (t0 && t1 > t0) item.dur = t1 - t0;
     }
+    if (s && !row.group && m.role === 'user' && m.kind === 'text') item.userKey = s.key;
     if (s && s.status === 'failed' && !row.group) {
       const cid = clientIdOf(s);
       item.failed = (cid && state.failCodes[cid]) || 'UNKNOWN';
@@ -952,6 +999,8 @@ function reuse(item: ConvItem, cache?: ItemCache): ConvItem {
     if (item.t === 'out' && prev.t === 'out' && prev.item === item.item) return prev;
     if (item.t === 'turn' && prev.t === 'turn' && prev.mark === item.mark && prev.text === item.text) return prev;
     if (item.t === 'notice' && prev.t === 'notice' && prev.mark === item.mark) return prev;
+    if (item.t === 'tdiff' && prev.t === 'tdiff' && JSON.stringify(prev.diff) === JSON.stringify(item.diff)) return prev;
+    if (item.t === 'agent' && prev.t === 'agent' && sameRow(prev.row, item.row) && prev.children.length === item.children.length && prev.children.every((c, i) => sameRow(c, item.children[i]))) return prev;
   }
   cache.items.set(item.key, item);
   return item;
@@ -1057,6 +1106,7 @@ export function errorText(code: string | null | undefined): string {
     case 'ADOPT_FAILED': return i18n.t('터미널의 에이전트를 끝내지 못해 가져오지 못했어요.');
     case 'CONTROL_TIMEOUT': return i18n.t('에이전트가 응답하지 않아요. 잠시 후 다시 시도해 주세요.');
     case 'CONTROL_FAILED': return i18n.t('에이전트가 요청을 받아들이지 않았어요.');
+    case 'FORK_UNSUPPORTED': return i18n.t('이 지점에서는 갈래를 만들 수 없어요.');
     case 'UNKNOWN': return i18n.t('전달되지 않았어요.');
     default: return i18n.t('요청을 처리하지 못했어요.');
   }
@@ -1107,6 +1157,8 @@ export function noticeText(code: string | null | undefined, text: string | null 
     case 'AGENT_NOT_LOGGED_IN': return i18n.t('PC에서 에이전트에 먼저 로그인해 주세요.');
     case 'RATE_LIMITED': return i18n.t('사용 한도에 걸렸어요. 잠시 후 다시 시도해 주세요.');
     case 'IMPORT_TRUNCATED': return i18n.t('대화가 길어 최근 부분만 가져왔어요.');
+    case 'FORKED': return i18n.t('여기까지는 원래 대화에서 가져온 내용이에요.');
+    case 'CONTEXT_LOST': return i18n.t('이 에이전트는 지난 대화를 이어 열지 못해 새 세션으로 시작했어요.');
     case 'MODEL_NEXT_START': return i18n.t('모델 변경은 다음 시작부터 적용돼요.');
     default: return String(text || '');
   }
@@ -1243,6 +1295,7 @@ export function applyDetail(state: ConvState, key: string, text: string): ConvSt
 /** 한 행에서 찾을 글. 첨부 줄은 뺀다(경로가 매번 걸리면 쓸모없다). 도구 줄은 라벨로 찾는다. */
 export function searchTextOf(item: ConvItem): string {
   if (item.t === 'out') return item.item.text || '';
+  if (item.t === 'agent') return [toolLabel(item.row.msg), ...item.children.map((r) => (r.msg.kind === 'tool_use' ? toolLabel(r.msg) : r.msg.text || ''))].join('\n');
   if (item.t !== 'msg') return '';
   const m = item.row.msg;
   if (item.row.group) return item.row.group.map((r) => (r.msg.kind === 'tool_use' ? toolLabel(r.msg) : '')).filter(Boolean).join('\n');

@@ -95,7 +95,7 @@ export interface ConvApi {
   loadOlder: () => Promise<void>;
   refresh: () => Promise<void>;
   loadCommands: () => Promise<ConvCommand[]>;
-  toTerminal: () => Promise<{ cwd: string; agent: string; command: string; args: string[] }>;
+  toTerminal: () => Promise<{ cwd: string; agent: string; sid?: string; command: string; args: string[] }>;
   /** 서버가 실패로 적은 내 메시지를 다시 보낸다 / 이 기기에서 감춘다. */
   retryFailed: (msgKey: string) => void;
   hideFailed: (msgKey: string) => void;
@@ -646,7 +646,7 @@ export default function useConv(opts: UseConvOpts): ConvApi {
     const r = await convService.toTerminal(optsRef.current.host, id);
     void pull();
     return {
-      cwd: r.cwd, command: r.command || '',
+      cwd: r.cwd, sid: r.sid, command: r.command || '',
       agent: r.agent || stateRef.current.thread?.agent || 'claude',
       args: Array.isArray(r.args) ? r.args.filter((x) => typeof x === 'string') : [],
     };
