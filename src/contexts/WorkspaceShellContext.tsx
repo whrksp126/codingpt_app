@@ -298,6 +298,19 @@ function renameSid(node: TilingNode, from: string, to: string): TilingNode {
   const first = renameSid(node.first, from, to); const second = renameSid(node.second, from, to);
   return first === node.first && second === node.second ? node : { ...node, first, second };
 }
+/** 파일 표면의 경로 — 공유 기록은 홈 기준(PC 표기), 폰 레이아웃은 작업 폴더 기준이다. */
+export function ideRelIn(root: string | null | undefined, p: string | null | undefined): string | null {
+  const r = String(root || '').replace(/^\/+|\/+$/g, '');
+  const v = String(p || '');
+  if (!v) return null;
+  return r && v.startsWith(`${r}/`) ? v.slice(r.length + 1) : v;
+}
+export function ideHomePath(root: string | null | undefined, p: string | null | undefined): string | null {
+  const r = String(root || '').replace(/^\/+|\/+$/g, '');
+  const v = String(p || '');
+  if (!v) return null;
+  return !r || v.startsWith('/') || v.startsWith(`${r}/`) ? v : `${r}/${v}`;
+}
 function tabForSurface(s: { id: string; kind: SurfaceKind; url?: string; openPath?: string | null; deviceId?: string | null; threadId?: string | null; title?: string }): T.TerminalTab {
   const base = { kind: s.kind, tid: T.newPaneId(), sid: s.id } as T.TerminalTab;
   if (s.kind === 'chat') return { ...base, threadId: s.threadId || null, title: s.title || '' };
@@ -306,8 +319,22 @@ function tabForSurface(s: { id: string; kind: SurfaceKind; url?: string; openPat
   return { ...base, deviceId: s.deviceId || null, metaName: s.title || '' };
 }
 /** 밖→안. 데몬 표면 목록과 레이아웃을 맞춘다(변경 없으면 같은 rt). */
-function reconcileSurfaces(wsId: string, rt0: WsRuntime, items: { id: string; kind: string; url?: string; openPath?: string | null; deviceId?: string | null; threadId?: string | null; title?: string }[]): WsRuntime {
+function reconcileSurfaces(wsId: string, rt0: WsRuntime, items: { id: string; kind: string; url?: string; openPath?: string | null; deviceId?: string | null; threadId?: string | null; title?: string }[], root?: string | null): WsRuntime {
   if (!rt0.layout) return rt0;
+  if (root) {
+    items = items.map((s) => (s.kind === 'ide' && s.openPath ? { ...s, openPath: ideRelIn(root, s.openPath) } : s));
+    //  고치기 전에 홈 기준으로 저장된 탭을 바로잡는다.
+    let layout0 = rt0.layout;
+    T.eachLeaf(rt0.layout, (l) => {
+      const bad = (x: any) => x.kind === 'ide' && x.openPath && ideRelIn(root, x.openPath) !== x.openPath;
+      if (bad(l)) layout0 = T.mapLeaf(layout0, l.id, (x) => ({ ...(x as any), openPath: ideRelIn(root, (x as any).openPath) }));
+      else if (l.kind === 'terminal' && l.tabs.some(bad)) {
+        layout0 = T.mapLeaf(layout0, l.id, (x) => (x.kind === 'terminal'
+          ? { ...x, tabs: x.tabs.map((t) => (bad(t) ? { ...t, openPath: ideRelIn(root, t.openPath) } : t)) } : x));
+      }
+    });
+    if (layout0 !== rt0.layout) rt0 = { ...rt0, layout: layout0 };
+  }
   //  대화 없는 채팅 표면은 표면이 아니다(열 것이 없다) — 목록에서 뺀다.
   const remote = new Map(items.filter((s) => SURFACE_KINDS.has(s.kind) && (s.kind !== 'chat' || !!s.threadId)).map((s) => [s.id, s] as const));
   const known = knownOf(wsId);
@@ -1673,7 +1700,7 @@ export const WorkspaceShellProvider = ({ children }: { children: ReactNode }) =>
         if (!alive) return;
         const k = surfaceKey(e); const had = known.get(e.sid);
         if (had === k) continue;
-        const params = { cwd, id: e.sid, kind: e.kind, url: e.url ?? undefined, openPath: e.openPath ?? null, deviceId: e.deviceId ?? null, title: e.title || undefined, ...(e.kind === 'chat' ? { threadId: e.threadId } : {}) };
+        const params = { cwd, id: e.sid, kind: e.kind, url: e.url ?? undefined, openPath: e.kind === 'ide' ? ideHomePath(cwd, e.openPath) : e.openPath ?? null, deviceId: e.deviceId ?? null, title: e.title || undefined, ...(e.kind === 'chat' ? { threadId: e.threadId } : {}) };
         if (had === undefined) {
           surfacePending.add(e.sid);
           try {
@@ -1724,7 +1751,7 @@ export const WorkspaceShellProvider = ({ children }: { children: ReactNode }) =>
         let next = reconcilePool(cur, wins);
         //  공유 표면 — 같은 응답에 실려 온다(구 데몬은 undefined = 모름 → 손대지 않는다).
         if (Array.isArray(surfaces)) {
-          next = reconcileSurfaces(wsId, next, surfaces);
+          next = reconcileSurfaces(wsId, next, surfaces, workspacesRef.current.find((w) => w.id === wsId)?.localPath);
           //  이 기기 표면 중 아직 데몬에 못 알린 것이 있으면 안→밖을 다시(첫 등록이 실패했던 경우).
           const known = knownOf(wsId);
           if (surfacesOf(next.layout).some((e) => e.sid && !known.has(e.sid) && !surfacePending.has(e.sid))) surfaceSyncRef.current?.();
@@ -1734,7 +1761,7 @@ export const WorkspaceShellProvider = ({ children }: { children: ReactNode }) =>
         if (next !== cur) updateRuntime(wsId, (latest) => {
           if (latest === cur) return next;
           let n = reconcilePool(latest, wins);
-          if (Array.isArray(surfaces)) n = reconcileSurfaces(wsId, n, surfaces);
+          if (Array.isArray(surfaces)) n = reconcileSurfaces(wsId, n, surfaces, workspacesRef.current.find((w) => w.id === wsId)?.localPath);
           return n;
         });
       } catch (e) {

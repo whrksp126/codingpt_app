@@ -7,7 +7,7 @@
 //  같은 파일을 여러 그룹에 열면 "공유 버퍼"(files 스토어) — 한쪽 편집이 다른 그룹 에디터에 라이브 반영돼
 //  마지막 저장이 덮어쓰는 문제가 없다(VS Code 동작).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, Modal, Animated, PanResponder, LayoutChangeEvent, useWindowDimensions, Clipboard } from 'react-native';
+import { View, Text, Pressable, ScrollView, Modal, Animated, PanResponder, LayoutChangeEvent, useWindowDimensions, Clipboard, AppState } from 'react-native';
 import ReAnimated, { FadeIn } from 'react-native-reanimated';
 import { CaretRight, CaretUp, CaretDown, Plus, Folder as FolderIcn, ArrowClockwise, MagnifyingGlass, X, DotsThree, PencilSimple, Trash, FilePlus, SidebarSimple, Eye, Code, Copy, Scissors, ClipboardText, CopySimple, ArrowSquareOut, Link, SquareSplitHorizontal } from '../components/icons';
 import { v2, v2Scheme } from '../theme/v2Tokens';
@@ -237,7 +237,9 @@ function serializeEg(node: EgNode): EgSaved {
   if (isEgGroup(node)) return { open: [...node.open], active: node.active };
   return { dir: node.dir, ratio: node.ratio, first: serializeEg(node.first), second: serializeEg(node.second) };
 }
-function restoreEg(input: unknown): EgNode | null {
+function restoreEg(input: unknown, root = ''): EgNode | null {
+  //  홈 기준으로 저장된 경로(다른 기기에서 온 탭)를 작업 폴더 기준으로.
+  const inRoot = (r: string) => (root && r.startsWith(root + '/') ? r.slice(root.length + 1) : r);
   const rec = (n: any): EgNode | null => {
     if (!n || typeof n !== 'object') return null;
     if (n.dir === 'h' || n.dir === 'v') {
@@ -248,7 +250,7 @@ function restoreEg(input: unknown): EgNode | null {
     }
     if (Array.isArray(n.open)) {
       // diff 가상 문서 키는 복원 제외(영속도 안 하지만 과거 저장분 방어) — diffText 원본이 없다.
-      const open = n.open.filter((r: unknown) => typeof r === 'string' && r && !isDiffDoc(r));
+      const open = n.open.filter((r: unknown) => typeof r === 'string' && r && !isDiffDoc(r)).map(inRoot);
       const active = open.length ? clampN(typeof n.active === 'number' ? n.active : 0, 0, open.length - 1) : -1;
       return { id: newGid(), open, active };
     }
@@ -400,12 +402,14 @@ export default function IdeBody({
   // ── 파일 버퍼 스토어(공유 문서) — rel → {content, dirty}. 그룹들은 rel 참조만 가진다. ──
   const [files, setFiles] = useState<Record<string, FileBuf>>({});
   const filesRef = useRef(files); filesRef.current = files;
+  const paneActiveRef = useRef(paneActive); paneActiveRef.current = paneActive;
 
   // ── 에디터 그룹 상태(복원은 최초 1회) ──
   const initialRoot = useMemo<EgNode>(() => {
-    const restored = restoreEg(initialLayout);
+    const restored = restoreEg(initialLayout, root);
     if (restored) return restored;
-    return { id: newGid(), open: initialOpenPath ? [initialOpenPath] : [], active: initialOpenPath ? 0 : -1 };
+    const first = initialOpenPath && root && initialOpenPath.startsWith(root + '/') ? initialOpenPath.slice(root.length + 1) : initialOpenPath;
+    return { id: newGid(), open: first ? [first] : [], active: first ? 0 : -1 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [egRoot, setEgRoot] = useState<EgNode>(initialRoot);
@@ -688,6 +692,26 @@ export default function IdeBody({
     const watchTimer = setInterval(watch, 60_000);
     let treeTimer: ReturnType<typeof setTimeout> | null = null;
     const prefix = root ? root + '/' : '';
+    //  감시가 안 되는 PC(구 데몬·감시 한도)에서도 보이게 — 보고 있는 파일만 4초마다 견준다.
+    const reread = async (rel: string) => {
+      try {
+        const r = await daemonService.fsRead(root ? `${root}/${rel}` : rel, { host });
+        const content = typeof r.content === 'string' ? r.content : '';
+        const cur = filesRef.current[rel];
+        if (!alive || !cur || cur.dirty || cur.preview || cur.content === content) return;
+        setFiles((c) => (c[rel] && !c[rel].dirty ? { ...c, [rel]: { content, dirty: false } } : c));
+        egEach(egRootRef.current, (g) => {
+          if (g.open.includes(rel)) editorRefs.current.get(`${g.id}::${rel}`)?.setValue(content);
+        });
+      } catch (_) { /* 다음에 */ }
+    };
+    const pollTimer = setInterval(() => {
+      if (!paneActiveRef.current || AppState.currentState !== 'active') return;
+      const g = egFind(egRootRef.current, activeGidRef.current) || egFirst(egRootRef.current);
+      const rel = g?.open[g.active];
+      const buf = rel ? filesRef.current[rel] : null;
+      if (rel && buf && !isDiffDoc(rel) && !buf.dirty && !buf.preview && buf.content.length < 200000) void reread(rel);
+    }, 4000);
     const unsub = daemonService.streamDaemonEvents((ev) => {
       if (!alive) return;
       const p = ev.path || '';
@@ -716,6 +740,7 @@ export default function IdeBody({
     return () => {
       alive = false;
       clearInterval(watchTimer);
+      clearInterval(pollTimer);
       if (treeTimer) clearTimeout(treeTimer);
       unsub();
     };
