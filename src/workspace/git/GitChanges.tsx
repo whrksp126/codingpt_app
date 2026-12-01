@@ -128,7 +128,7 @@ function FileRow({ e, git, onPress, onMenu }: { e: GitEntry; git: Git; onPress: 
       <FileTypeIcon name={M.baseName(e.path)} size={16} />
       <View style={{ flex: 1, minWidth: 0, paddingVertical: 6 }}>
         <Text numberOfLines={1} style={{ color: e.status === 'D' ? C.text3 : C.text, fontSize: v2.font.size.label, textDecorationLine: e.status === 'D' ? 'line-through' : 'none' }}>{M.baseName(e.path)}</Text>
-        <Text numberOfLines={1} style={{ color: C.textDim, fontSize: 11.5 }}>{e.conflict ? t(M.CONFLICT_NAME[e.conflict] || '충돌') : e.oldPath ? t('{path} 에서', { path: e.oldPath }) : M.dirName(e.path)}</Text>
+        {e.conflict || e.oldPath || M.dirName(e.path) ? <Text numberOfLines={1} style={{ color: C.textDim, fontSize: 11.5 }}>{e.conflict ? t(M.CONFLICT_NAME[e.conflict] || '충돌') : e.oldPath ? t('{path} 에서', { path: e.oldPath }) : M.dirName(e.path)}</Text> : null}
       </View>
       {n ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}><ChatCircle size={12} color={C.textDim} /><Text style={{ color: C.textDim, fontSize: 11 }}>{n}</Text></View> : null}
       {e.additions ? <Text style={{ color: C.success, fontSize: 11 }}>{`+${e.additions}`}</Text> : null}
