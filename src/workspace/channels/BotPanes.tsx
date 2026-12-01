@@ -23,6 +23,7 @@ import * as api from '../../services/channelService';
 import daemonService from '../../services/daemonService';
 import type { Channel, BotItem, BotAutomation, ItemStatus, ChannelLevel, McpCatalogEntry, McpServer } from '../../services/channelService';
 import { useChannels, putItem, putAutomation, dropAutomation, loadItems, loadAutomations, putChannel } from './channelStore';
+import OutsideBlock from './OutsideBlock';
 import { avatarSource } from './mascots';
 
 const t = i18n.t;
@@ -623,6 +624,7 @@ export function ConnectPane({ ch, say }: { ch: Channel; say: (m: string) => void
         </View>
       ) : null}
       <Button size="sm" variant="ghost" label={t('URL 새로 만들기')} onPress={rotate} style={{ alignSelf: 'flex-start' }} />
+      <OutsideBlock ch={ch} say={say} errText={errText} />
       <McpBlock ch={ch} say={say} />
     </ScrollView>
   );

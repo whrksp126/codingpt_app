@@ -16,6 +16,7 @@ import PressableRow from '../components/ui/PressableRow';
 import Button from '../components/ui/Button';
 import daemonService, { DaemonGrepMatch } from '../services/daemonService';
 import CodeEditorWebView, { CodeEditorHandle } from '../components/module/ide/CodeEditorWebView';
+import ShareSheet, { shareable, type ShareTarget } from './share/ShareSheet';
 import FilePreview, { type PreviewData } from './ide/FilePreview';
 import * as PV from './ide/previewKind';
 import { setKeyTarget, blurKeyTarget, setKeyTargetCtx, consumeKeyMods, KeyAssistOverlay, type KeyTarget } from '../components/keyboard/KeyAssist';
@@ -365,6 +366,7 @@ export default function IdeBody({
   //  → 최신 값은 ref 로 본다.
   const reviewRef = useRef<ReviewState | null>(null);
   reviewRef.current = review;
+  const [shareAt, setShareAt] = useState<ShareTarget | null>(null);
   const hostRef = useRef<number | null | undefined>(host);
   hostRef.current = host;
   const onAppKeyRef = useRef(onAppKey);
@@ -1397,6 +1399,7 @@ export default function IdeBody({
         ) : null}
       </View>
 
+      <ShareSheet target={shareAt} onClose={() => setShareAt(null)} />
       {/* ── 컨텍스트 메뉴(행 우측 ... 버튼) — 파일=이름 변경/삭제, 폴더=+새 파일/새 폴더 ── */}
       <Modal visible={!!menuNode} transparent animationType="fade" supportedOrientations={['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={() => setMenuNode(null)}>
         <Pressable style={{ flex: 1, backgroundColor: C.scrim, justifyContent: 'center', alignItems: 'center' }} onPress={() => setMenuNode(null)}>
@@ -1408,6 +1411,7 @@ export default function IdeBody({
                 <MenuItem icon={<SquareSplitHorizontal size={16} color={C.text2} />} label={i18n.t('옆으로 열기')} onPress={() => { const b = menuNode!; setMenuNode(null); onOpenFile(b.rel, { split: true }); }} />
               </>
             ) : null}
+            {menuNode && !menuNode.dir && shareable(menuNode.rel) ? <MenuItem icon={<Link size={16} color={C.text2} />} label={i18n.t('링크로 공유')} onPress={() => { const b = menuNode!; setMenuNode(null); setTimeout(() => setShareAt({ path: full(b.rel), host: host ?? null, label: `${baseName(root)} · ${b.rel}` }), 250); }} /> : null}
             {menuNode?.dir ? (
               <>
                 <MenuItem icon={<FilePlus size={16} color={C.text2} />} label={i18n.t('새 파일')} onPress={() => { const b = menuNode!; setMenuNode(null); setPrompt({ mode: 'newFile', base: b.rel }); setPromptInput(''); }} />

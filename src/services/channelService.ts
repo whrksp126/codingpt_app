@@ -10,7 +10,13 @@ export interface Channel {
   muted: boolean; createdVia: 'app' | 'api'; threadId: string | null; agentState: string | null;
   unreadCount: number; lastMessageAt: string | null; lastPreview: string | null; lastLevel: ChannelLevel | null; createdAt: string;
   soul?: string | null; memory?: string | null; template?: string | null; webhookSecret?: string | null; firstRun?: boolean; avatar?: string | null;
+  outside?: Outside;   // 없으면 구 서버
 }
+export type OutsideProvider = 'slack' | 'github' | 'linear';
+export interface OutsideName { id: string; name: string }
+export interface OutsideSide { on: boolean; reply: boolean; people: OutsideName[]; places: OutsideName[]; signed?: boolean; installed?: boolean; team?: string | null }
+export interface Outside { handle: string; denied: { key: string; provider: OutsideProvider; at: number; person: OutsideName; place: OutsideName | null }[]; slack: OutsideSide; github: OutsideSide; linear: OutsideSide }
+export interface OutsideCall { id: number; provider: OutsideProvider; who: string; text: string; status: string; error: string | null; createdAt: string }
 export interface ChannelRequest {
   id: string; kind: 'permission' | 'question' | 'plan'; tool: string | null; summary: string; detail: string;
   questions: { question: string; options?: { label: string }[] }[] | null; plan: string | null; alwaysLabel: string | null; status: string;
@@ -34,6 +40,10 @@ export const listChannels = () => call<{ channels: Channel[] }>('GET', '');
 export const createChannel = (input: ChannelInput) => call<{ channel: Channel }>('POST', '', input);
 export const updateChannel = (id: number, input: ChannelInput) => call<{ channel: Channel }>('PATCH', `/${id}`, input);
 export const deleteChannel = (id: number) => call<{ ok: boolean }>('DELETE', `/${id}`);
+export const setOutside = (id: number, body: Record<string, unknown>) => call<{ channel: Channel }>('PATCH', `/${id}/outside`, body);
+export const outsideCalls = (id: number) => call<{ calls: OutsideCall[] }>('GET', `/${id}/outside/calls`);
+export const stopOutside = (id: number, callId: number) => call<{ ok: boolean }>('DELETE', `/${id}/outside/calls/${callId}`);
+export const removeSlack = (id: number) => call<{ channel: Channel }>('DELETE', `/${id}/outside/slack`);
 export const rotateToken = (id: number) => call<{ channel: Channel }>('POST', `/${id}/token`);
 export const markChannelRead = (id: number) => call<{ channel: Channel }>('POST', `/${id}/read`);
 export const sendTest = (id: number) => call<{ messageId: number }>('POST', `/${id}/test`);

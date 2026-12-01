@@ -38,6 +38,7 @@ import IconButton from './ui/IconButton';
 import Button from './ui/Button';
 import Seg from './ui/Seg';
 import Toggle from './ui/Toggle';
+import { SharesScreen } from '../workspace/share/ShareSheet';
 import ManageScreen from '../workspace/manage/ManageScreens';
 import { searchSettings } from '../workspace/manage/manageModel';
 import { MODAL_ORIENTATIONS } from './ui/Sheet';
@@ -49,7 +50,7 @@ import { useLangSetting, setLangSetting, langOptions, deviceLang, type LangSetti
 const C = v2.colors;
 const R = v2.radius;
 
-type Section = 'agents' | 'skills' | 'plugins' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
+type Section = 'shares' | 'ssh' | 'agents' | 'skills' | 'plugins' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
 
 // 다른 화면(명령 팔레트의 "단축키 설정" 등)에서 특정 섹션으로 바로 들어오게 하는 통로.
 //  모달은 항상 마운트돼 있고 `open` 으로만 켜지므로, 열릴 때 한 번 소비한다.
@@ -74,6 +75,8 @@ const NAV: { key: Section; label: string; group: string; keywords: string; icon:
   { key: 'notifications', label: '알림', group: '화면', keywords: '완료 승인 요청 무음', icon: (c) => <Bell size={18} color={c} /> },
   { key: 'account', label: '계정', group: '계정 및 기기', keywords: '프로필 닉네임 로그인 암호화 기기 로그아웃 탈퇴', icon: (c) => <UserIc size={18} color={c} /> },
   { key: 'remote', label: '연결', group: '계정 및 기기', keywords: 'PC LAN Wi-Fi 직접 연결 서버', icon: (c) => <WifiHigh size={18} color={c} /> },
+  { key: 'shares', label: '공유한 파일', group: '계정 및 기기', keywords: '링크 공유 아티팩트 artifact share HTML Markdown 거두기', icon: (c) => <Info size={18} color={c} /> },
+  { key: 'ssh', label: 'SSH 호스트', group: 'PC', keywords: 'ssh 원격 서버 remote headless 헤드리스 리눅스 linux', icon: (c) => <TerminalWindow size={18} color={c} /> },
   { key: 'cleanup', label: '정리·디스크', group: 'PC', keywords: '용량 worktree 작업 폴더 지우기 디스크 disk cleanup', icon: (c) => <Trash size={18} color={c} /> },
   { key: 'resources', label: '터미널 자원', group: 'PC', keywords: '메모리 memory CPU 프로세스', icon: (c) => <Desktop size={18} color={c} /> },
   //  실험실은 앱에서 뺐다(2026-10-02) — App Store 심사 2.2(Beta Testing)가 "베타 기능" 표기·토글을 이유로 0.4.7 을 거절했다.
@@ -413,7 +416,8 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
         </Card>
       );
     }
-    if (sec === 'skills' || sec === 'plugins' || sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
+    if (sec === 'shares') return <SharesScreen />;
+    if (sec === 'ssh' || sec === 'skills' || sec === 'plugins' || sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
     if (sec === 'shortcuts') {
       // 명령 팔레트의 목록과 **같은 표**(palette/commands.ts)를 그린다 — 표에 줄을 더하면 두 곳에
       //  동시에 나타난다.
