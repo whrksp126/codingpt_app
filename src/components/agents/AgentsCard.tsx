@@ -15,7 +15,8 @@ import { v2 } from '../../theme/v2Tokens';
 import Toggle from '../ui/Toggle';
 import Button from '../ui/Button';
 import EmptyState from '../ui/EmptyState';
-import AgentLogo from '../../workspace/AgentLogo';
+import { splitAgents } from '../../workspace/manage/manageModel';
+import AgentLogo, { AGENT_LOGO_BRANDS } from '../../workspace/AgentLogo';
 import daemonService, { DaemonAgent } from '../../services/daemonService';
 import AgentInstallPanel from './AgentInstallPanel';
 import * as i18n from '../../i18n/index.ts';
@@ -59,6 +60,8 @@ export default function AgentsCard({ host }: { host?: number | null }) {
     setBusy(null);
   }, [host, load]);
 
+  const [more, setMore] = useState(false);
+  const split = splitAgents(agents || [], '');
   if (err && !agents) {
     return (
       <EmptyState
@@ -75,10 +78,10 @@ export default function AgentsCard({ host }: { host?: number | null }) {
 
   return (
     <View>
-      {agents.map((a, i) => (
+      {[...split.main, ...(more ? split.more : [])].map((a: DaemonAgent, i: number) => (
         <View key={a.id} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: C.border }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11 }}>
-            <View style={{ width: 20, alignItems: 'center' }}><AgentLogo brand={a.id} size={17} /></View>
+            <View style={{ width: 20, alignItems: 'center' }}>{AGENT_LOGO_BRANDS.has(a.id) ? <AgentLogo brand={a.id} size={17} /> : <Text style={{ color: v2.colors.text2, fontSize: 13, fontWeight: '600' }}>{a.name[0]}</Text>}</View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ fontSize: v2.font.size.body, color: a.installed ? C.text : C.textDim }}>{a.name}</Text>
               <Text style={{ fontSize: v2.font.size.caption, color: C.textDim, marginTop: 2 }}>
@@ -107,6 +110,7 @@ export default function AgentsCard({ host }: { host?: number | null }) {
           ) : null}
         </View>
       ))}
+      {split.more.length ? <Button size="sm" variant="ghost" label={more ? i18n.t('접기') : i18n.t('에이전트 {n}개 더 보기', { n: split.more.length })} style={{ alignSelf: 'flex-start' }} onPress={() => setMore(!more)} /> : null}
       {err ? <Text style={{ color: C.textDim, fontSize: v2.font.size.caption, marginTop: 6 }}>{err}</Text> : null}
     </View>
   );

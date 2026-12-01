@@ -153,12 +153,14 @@ export const TASK_RPC_TIMEOUTS: Record<string, number> = {
   'git.note.remove': 15000, 'git.note.text': 15000,
   // 일 시작(start-work.js·linear.js)
   'task.sources': 30000, 'task.setup.get': 15000, 'task.setup.save': 15000, 'task.run.setup': 15000, 'task.run.log': 15000, 'task.quick.list': 15000, 'task.quick.save': 15000, 'task.quick.remove': 15000, 'task.quick.run': 30000, 'task.linear.status': 15000, 'task.linear.detail': 20000, 'task.linear.update': 20000, 'task.linear.comment': 20000, 'task.linear.scope': 15000,
+  // 계정·사용 통계·정리(manage.js)
+  'task.acct.list': 25000, 'task.acct.add': 15000, 'task.acct.login': 30000, 'task.acct.select': 15000, 'task.acct.rename': 15000, 'task.acct.remove': 30000, 'task.usage.stats': 20000, 'task.clean.scan': 60000, 'task.clean.remove': 15000, 'task.clean.job': 15000, 'task.clean.store': 60000, 'task.res.list': 15000,
 };
 const CLIENT_MARGIN_MS = 5000;
 
 /** 읽기 메서드 — 실패 시 1회 재시도가 허용된다(설계 §3.2). 변이는 절대 자동 재시도하지 않는다. */
 export const TASK_READ_METHODS = new Set([
-  'task.list', 'task.get', 'task.diff', 'task.sources', 'task.setup.get', 'task.run.log', 'task.quick.list', 'task.linear.status', 'task.linear.detail', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
+  'task.acct.list', 'task.usage.stats', 'task.clean.scan', 'task.clean.job', 'task.res.list', 'task.list', 'task.get', 'task.diff', 'task.sources', 'task.setup.get', 'task.run.log', 'task.quick.list', 'task.linear.status', 'task.linear.detail', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
   'git.repo.state', 'git.repo.diff', 'git.repo.log', 'git.repo.commit.show', 'git.repo.branches', 'git.repo.stashes', 'git.repo.blob', 'git.repo.op', 'git.repo.pr', 'git.repo.pr.check', 'git.repo.agentText', 'git.note.list', 'git.note.text',
 ]);
 

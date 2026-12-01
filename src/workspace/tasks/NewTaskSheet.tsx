@@ -31,10 +31,10 @@ import { useOverlayLayer, type OverlayLayer } from '../../components/modalLayer'
 import { refreshHost } from './useTasks';
 import { CheckRow, SetupField, SourceField, inputStyle, type Picked } from '../start/StartFields';
 import { hostHasStart, issueStartInfo, type SourceKind } from '../start/startApi';
+import { taskAgentsOf } from '../manage/manageModel';
 import * as i18n from '../../i18n/index.ts';
 
 const TX = tx(TASKS_TEXT);
-const TASK_AGENTS = ['claude', 'codex', 'gemini'];
 const MAX_RUNS = 4;
 
 export default function NewTaskSheet({ layer = 'root' }: { layer?: OverlayLayer } = {}) {
@@ -127,7 +127,7 @@ function Form({ prefillHost, prefillWs, prefillPrompt }: { prefillHost: number |
     let alive = true;
     daemonService.listAgents(host).then((r) => {
       if (!alive) return;
-      const list = TASK_AGENTS.map((id) => r.agents.find((a) => a.id === id)).filter(Boolean) as DaemonAgent[];
+      const list = taskAgentsOf(r.agents).filter((a: any) => a.installed || !a.more) as DaemonAgent[];
       setAgents(list);
       setPick((p) => {
         if (Object.keys(p).length) return p;

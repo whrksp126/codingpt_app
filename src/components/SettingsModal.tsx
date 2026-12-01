@@ -17,7 +17,7 @@ import { useTheme, ThemePreference } from '../contexts/ThemeContext';
 import { api } from '../utils/api';
 import { useKeyAssistEnabled, setKeyAssistEnabled } from '../utils/keyAssistEnabledSetting';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check } from './icons';
+import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check, Trash } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { useResponsive } from '../hooks/useResponsive';
@@ -36,6 +36,8 @@ import IconButton from './ui/IconButton';
 import Button from './ui/Button';
 import Seg from './ui/Seg';
 import Toggle from './ui/Toggle';
+import ManageScreen from '../workspace/manage/ManageScreens';
+import { searchSettings } from '../workspace/manage/manageModel';
 import { MODAL_ORIENTATIONS } from './ui/Sheet';
 import ShortcutSettings from './ShortcutSettings';
 import * as i18n from '../i18n/index.ts';
@@ -45,7 +47,7 @@ import { useLangSetting, setLangSetting, langOptions, deviceLang, type LangSetti
 const C = v2.colors;
 const R = v2.radius;
 
-type Section = 'agents' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
+type Section = 'agents' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
 
 // 다른 화면(명령 팔레트의 "단축키 설정" 등)에서 특정 섹션으로 바로 들어오게 하는 통로.
 //  모달은 항상 마운트돼 있고 `open` 으로만 켜지므로, 열릴 때 한 번 소비한다.
@@ -58,14 +60,18 @@ export function requestSettingsSection(s: string) { pendingSection = s as Sectio
 //   모바일 연결 QR)은 PC 에만 있다 — 플랫폼이 실제로 갖지 않은 설정을 빈 화면으로 만들지 않는다.
 //  ⚠ 아이콘은 항목마다 다른 것을 쓴다(같은 그림 = 다른 뜻이면 목록에서 눈이 미끄러진다).
 const NAV: { key: Section; label: string; group: string; keywords: string; icon: (c: string) => React.ReactNode }[] = [
-  { key: 'agents', label: '에이전트', group: '작업 환경', keywords: 'AI CLI 설치 연결', icon: (c) => <TerminalWindow size={18} color={c} /> },
-  { key: 'appearance', label: '모양', group: '작업 환경', keywords: '테마 다크 라이트 글꼴 폰트 터미널 스타일 언어 language locale 다국어 영어 english 日本語 中文 화면 편집', icon: (c) => <Palette size={18} color={c} /> },
-  { key: 'shortcuts', label: '단축키', group: '작업 환경', keywords: '키보드 keyboard shortcut 키 조합 팔레트 command palette 재바인딩', icon: (c) => <Keyboard size={18} color={c} /> },
-  { key: 'keyassist', label: '보조 키보드', group: '작업 환경', keywords: '특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
-  { key: 'display', label: '화면 표시', group: '작업 환경', keywords: '배율 글자 크기 터미널 에디터 확대 축소 scale', icon: (c) => <TextAa size={18} color={c} /> },
-  { key: 'notifications', label: '알림', group: '작업 환경', keywords: '완료 승인 요청 무음', icon: (c) => <Bell size={18} color={c} /> },
+  { key: 'agents', label: '에이전트', group: '에이전트', keywords: 'AI CLI 설치 연결 Claude Codex Gemini Copilot Cursor', icon: (c) => <TerminalWindow size={18} color={c} /> },
+  { key: 'accounts', label: 'AI 계정', group: '에이전트', keywords: '로그인 전환 account switch 구독 회사 개인', icon: (c) => <UserIc size={18} color={c} /> },
+  { key: 'usage', label: '사용 통계', group: '에이전트', keywords: '토큰 비용 token usage cost 모델 한도', icon: (c) => <Info size={18} color={c} /> },
+  { key: 'appearance', label: '모양', group: '화면', keywords: '테마 다크 라이트 글꼴 폰트 터미널 스타일 언어 language locale 다국어 영어 english 日本語 中文 화면 편집', icon: (c) => <Palette size={18} color={c} /> },
+  { key: 'shortcuts', label: '단축키', group: '화면', keywords: '키보드 keyboard shortcut 키 조합 팔레트 command palette 재바인딩', icon: (c) => <Keyboard size={18} color={c} /> },
+  { key: 'keyassist', label: '보조 키보드', group: '화면', keywords: '특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
+  { key: 'display', label: '화면 표시', group: '화면', keywords: '배율 글자 크기 터미널 에디터 확대 축소 scale', icon: (c) => <TextAa size={18} color={c} /> },
+  { key: 'notifications', label: '알림', group: '화면', keywords: '완료 승인 요청 무음', icon: (c) => <Bell size={18} color={c} /> },
   { key: 'account', label: '계정', group: '계정 및 기기', keywords: '프로필 닉네임 로그인 암호화 기기 로그아웃 탈퇴', icon: (c) => <UserIc size={18} color={c} /> },
   { key: 'remote', label: '연결', group: '계정 및 기기', keywords: 'PC LAN Wi-Fi 직접 연결 서버', icon: (c) => <WifiHigh size={18} color={c} /> },
+  { key: 'cleanup', label: '정리·디스크', group: 'PC', keywords: '용량 worktree 작업 폴더 지우기 디스크 disk cleanup', icon: (c) => <Trash size={18} color={c} /> },
+  { key: 'resources', label: '터미널 자원', group: 'PC', keywords: '메모리 memory CPU 프로세스', icon: (c) => <Desktop size={18} color={c} /> },
   //  실험실은 앱에서 뺐다(2026-10-02) — App Store 심사 2.2(Beta Testing)가 "베타 기능" 표기·토글을 이유로 0.4.7 을 거절했다.
   //   베타/실험 표기는 스토어 빌드에 두지 않는다(PC 설정에는 남아 있다).
   { key: 'about', label: '앱 정보', group: '앱', keywords: '버전 업데이트', icon: (c) => <Info size={18} color={c} /> },
@@ -239,7 +245,7 @@ const Rail: React.FC<RailProps & { full?: boolean }> = ({ q, setQ, navItems, sec
     : { width: 216, minHeight: 0, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.border, paddingVertical: 16, paddingHorizontal: 10 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.elevated2, borderWidth: 1, borderColor: C.borderControl, borderRadius: R.md, paddingHorizontal: 11, height: full ? 40 : 38, marginBottom: 12 }}>
       <MagnifyingGlass size={15} color={C.textDim} />
-      <KeyTextInput value={q} onChangeText={setQ} placeholder={i18n.t('검색')} placeholderTextColor={C.textDim} style={{ flex: 1, minWidth: 0, color: C.text, fontSize: full ? v2.font.size.body : v2.font.size.small, padding: 0 }} autoCapitalize="none" autoCorrect={false} />
+      <KeyTextInput value={q} onChangeText={setQ} placeholder={i18n.t('설정 찾기')} placeholderTextColor={C.textDim} style={{ flex: 1, minWidth: 0, color: C.text, fontSize: full ? v2.font.size.body : v2.font.size.small, padding: 0 }} autoCapitalize="none" autoCorrect={false} />
     </View>
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 8, gap: 2 }} keyboardShouldPersistTaps="handled">
       {navItems.map((n, i) => {
@@ -329,8 +335,9 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
   useEffect(() => { if (open) runUpdateCheck(); }, [open, runUpdateCheck]);
 
   const navItems = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return s ? NAV.filter((n) => `${i18n.t(n.label)} ${i18n.t(n.group)} ${n.label} ${n.group} ${n.keywords}`.toLowerCase().includes(s)) : NAV;
+    // 점수순(PC 와 같은 판정) — 제목이 맞는 화면이 먼저.
+    const hit = searchSettings(NAV.map((n) => ({ key: n.key, label: i18n.t(n.label), keywords: [n.label, n.group, i18n.t(n.group), ...n.keywords.split(' ')] })), q) as { key: string }[] | null;
+    return hit ? (hit.map((h) => NAV.find((n) => n.key === h.key)).filter(Boolean) as typeof NAV) : NAV;
   }, [q]);
 
   // 인라인 2단계 확인 — SettingsModal 은 네이티브 Modal 이라, useAppAlert 의 확인창(ModalProvider 가
@@ -400,6 +407,7 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
         </Card>
       );
     }
+    if (sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
     if (sec === 'shortcuts') {
       // 명령 팔레트의 목록과 **같은 표**(palette/commands.ts)를 그린다 — 표에 줄을 더하면 두 곳에
       //  동시에 나타난다.
