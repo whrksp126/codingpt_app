@@ -34,6 +34,10 @@ import CrewStrip from './start/CrewStrip';
 import { hostHasStart } from './start/startApi';
 import { openVault } from './conv/convUi';
 import PortsSheet from './PortsSheet';
+import { getTermInsert } from './uiControls';
+import DictateSheet from './DictateSheet';
+import FloatTerminal from './FloatTerminal';
+import NotesSheet, { hostHasNotes, type NotesTarget } from './notes/NotesSheet';
 import { openJump, setJumpWorkspace } from './jump/jumpUi';
 import { commandById, commandForCombo } from '../palette/commands';
 import { bindings as shortcutBindings } from '../palette/shortcuts';
@@ -513,6 +517,7 @@ export default function WorkspaceView() {
   //  한 곳만 고쳐도 전부 맞는다.
 
   /** 명령 실행 — 헤더 버튼·시트와 **같은 함수**를 부른다(코드를 한 벌 더 쓰지 않는다). */
+  const setNotesRef = useRef<((t: NotesTarget | null) => void) | null>(null);
   const paletteCommands = useMemo<Record<string, () => void>>(() => ({
     // smartAdd 는 아래에서 정의된다 → ref 로 부른다(정의 순서에 묶이지 않게).
     'ws.addTerminal': () => smartAddRef.current?.('terminal'),
@@ -523,6 +528,7 @@ export default function WorkspaceView() {
     'ws.ports': () => setPortsSheet(true),
     'git.changes': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openGit(g); },
     'conv.vault': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openVault(g); },
+    'ws.notes': () => { const w = SRef.current.activeWs(); if (w && hostHasNotes(w.hostDeviceId ?? null) !== false) setNotesRef.current?.({ wsId: w.id, cwd: w.localPath || '', host: w.hostDeviceId ?? null }); },
     'git.checks': () => { const w = SRef.current.activeWs(); const g = gitTargetOf(w, w ? SRef.current.wsDisplayName(w) : ''); if (g) openGit(g, 'pr'); },
     'pane.close': () => SRef.current.closeFocused(),
     'sidebar.toggle': () => onOpenSidebarRef.current?.(),
@@ -767,6 +773,10 @@ export default function WorkspaceView() {
   }
 
   // ── 헤더 ⋯ (Orca MobileSessionHeaderMoreMenu + 탭 시트) — 파일·변경·체크·보관함·포트 + 지금 탭 ──
+  const [notes, setNotes] = useState<NotesTarget | null>(null);
+  setNotesRef.current = setNotes;
+  const [dictate, setDictate] = useState<string | null>(null);
+  const [floatHost, setFloatHost] = useState<number | null | undefined>(undefined);
   const [quick, setQuick] = useState<{ tid: number | null } | null>(null);
   const crewLeaf: any = rt?.focusId ? T.findLeaf(rt.layout, rt.focusId) : null;
   const crewTab: any = crewLeaf && crewLeaf.kind === 'terminal' ? crewLeaf.tabs[crewLeaf.active] : null;
@@ -790,12 +800,20 @@ export default function WorkspaceView() {
     setMoreItems([
       { label: i18n.t('파일'), run: () => setTreeOpen(true) },
       ...(g ? [{ label: i18n.t('변경'), run: () => openGit(g) }, { label: i18n.t('체크와 리뷰'), hint: i18n.t('PR 검사·댓글'), run: () => openGit(g, 'pr') }, { label: i18n.t('세션 보관함'), hint: i18n.t('이 PC 의 모든 대화에서 찾고 이어 가기'), run: () => openVault(g) }] : []),
+      ...(hostHasNotes(w.hostDeviceId ?? null) ? [{ label: i18n.t('메모'), hint: i18n.t('적어 두고 에이전트에게 보내기'), run: () => setNotes({ wsId: w.id, cwd: w.localPath || '', host: w.hostDeviceId ?? null }) }] : []),
       { label: i18n.t('열린 포트'), run: () => setPortsSheet(true) },
       ...(hostHasStart(w.hostDeviceId ?? null) ? [{ label: i18n.t('빠른 명령'), hint: i18n.t('저장한 명령·프롬프트 실행'), run: () => setQuick({ tid: tab && (!tab.kind || tab.kind === 'term') && typeof tab.win === 'number' ? tab.win : null }) }] : []),
+      { label: i18n.t('플로팅 터미널'), hint: i18n.t('그 PC 의 홈 폴더 터미널'), run: () => setFloatHost(w.hostDeviceId ?? null) },
       { label: i18n.t('새 탭'), run: () => setAddSheet(true) },
       ...(tab && tabs ? [
         null,
         { head: i18n.t('지금 탭') },
+        ...((!tab.kind || tab.kind === 'term') && tab.mode !== 'chat' ? [
+          { label: i18n.t('터미널 검색'), hint: i18n.t('지난 출력까지 찾기'), run: () => getTermInsert(leaf.id)?.openFind?.() },
+          { label: i18n.t('붙여넣기'), run: () => getTermInsert(leaf.id)?.pasteClipboard?.() },
+          { label: i18n.t('받아쓰기'), hint: i18n.t('말한 글을 보고 넣기'), run: () => setDictate(leaf.id) },
+          { label: i18n.t('화면 지우기'), run: () => getTermInsert(leaf.id)?.clearScreen?.() },
+        ] : []),
         { label: i18n.t('이름 변경'), run: () => setRenameSpec({ title: i18n.t('탭 이름'), value: tab.label || '', ok: i18n.t('저장'), onSubmit: (v: string) => S.setTerminalTabs(leaf.id, tabs.map((x, i) => (i === leaf.active ? { ...x, label: v.slice(0, 60) } : x)), leaf.active) }) },
         ...(tab.label ? [{ label: i18n.t('원래 이름으로'), run: () => S.setTerminalTabs(leaf.id, tabs.map((x, i) => (i === leaf.active ? { ...x, label: undefined } : x)), leaf.active) }] : []),
         ...(tabs.length > 1 ? [{ label: i18n.t('다른 탭 닫기'), danger: true, run: closeOthers }] : []),
@@ -806,6 +824,9 @@ export default function WorkspaceView() {
   return (
     // 상단 세이프에어리어 인셋을 헤더와 같은 surface 로(사이드바 인셋과 색 통일)
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: C.surface }}>
+      <NotesSheet target={notes} onClose={() => setNotes(null)} />
+      <DictateSheet open={!!dictate} onClose={() => setDictate(null)} onInsert={(s) => { if (dictate) getTermInsert(dictate)?.insert(s.replace(/\s*\n\s*/g, ' ')); }} />
+      <FloatTerminal host={floatHost} onClose={() => setFloatHost(undefined)} />
       {/* main-top — 사이드바 접힘 시 PC 처럼 상단 컨트롤(토글·벨·+)+구분선이 여기로 붙는다(아이콘 유지). */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 8, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
         {showOpen ? (

@@ -71,6 +71,12 @@ export interface TermInsert {
   prepare?: () => void;
   /** PTY 가 지금 살아 있는가 — prepare() 로 터미널 탭을 띄운 직후엔 아직 false 다(스트림이 붙는 중). */
   ready?: () => boolean;
+  /** 터미널 찾기 막대 열기(화면에 보이는 터미널일 때) */
+  openFind?: () => void;
+  /** 클립보드 붙여넣기 */
+  pasteClipboard?: () => void;
+  /** 화면 지우기(⌃L) */
+  clearScreen?: () => void;
 }
 
 const termInserts = new Map<string, { ctl: TermInsert; at: number }>();

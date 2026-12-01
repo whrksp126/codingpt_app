@@ -16,6 +16,7 @@ import { TERM_SCHEME_OPTIONS, termStylePalette, TermScheme } from '../theme/term
 import { useUiFont, setUiFont, UI_FONT_OPTIONS, UI_NATIVE_FAMILY, MONO_NATIVE_FAMILY, UiFont } from '../utils/uiFontSetting';
 import { useTheme, ThemePreference } from '../contexts/ThemeContext';
 import { api } from '../utils/api';
+import { useDictationAllowed, setDictationAllowed, ensureDictationConsent } from '../utils/dictationConsent';
 import { useKeyAssistEnabled, setKeyAssistEnabled } from '../utils/keyAssistEnabledSetting';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check, Trash } from './icons';
@@ -48,7 +49,7 @@ import { useLangSetting, setLangSetting, langOptions, deviceLang, type LangSetti
 const C = v2.colors;
 const R = v2.radius;
 
-type Section = 'agents' | 'plugins' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
+type Section = 'agents' | 'skills' | 'plugins' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
 
 // 다른 화면(명령 팔레트의 "단축키 설정" 등)에서 특정 섹션으로 바로 들어오게 하는 통로.
 //  모달은 항상 마운트돼 있고 `open` 으로만 켜지므로, 열릴 때 한 번 소비한다.
@@ -65,9 +66,10 @@ const NAV: { key: Section; label: string; group: string; keywords: string; icon:
   { key: 'accounts', label: 'AI 계정', group: '에이전트', keywords: '로그인 전환 account switch 구독 회사 개인', icon: (c) => <UserIc size={18} color={c} /> },
   { key: 'usage', label: '사용 통계', group: '에이전트', keywords: '토큰 비용 token usage cost 모델 한도', icon: (c) => <Info size={18} color={c} /> },
   { key: 'appearance', label: '모양', group: '화면', keywords: '테마 다크 라이트 글꼴 폰트 터미널 스타일 언어 language locale 다국어 영어 english 日本語 中文 화면 편집', icon: (c) => <Palette size={18} color={c} /> },
+  { key: 'skills', label: '스킬', group: '에이전트', keywords: 'skill SKILL.md 스킬 에이전트 안내', icon: (c) => <Info size={18} color={c} /> },
   { key: 'plugins', label: '플러그인', group: '화면', keywords: 'plugin 테마 theme 문법 아이콘 편집기 확장 extension', icon: (c) => <Palette size={18} color={c} /> },
   { key: 'shortcuts', label: '단축키', group: '화면', keywords: '키보드 keyboard shortcut 키 조합 팔레트 command palette 재바인딩', icon: (c) => <Keyboard size={18} color={c} /> },
-  { key: 'keyassist', label: '보조 키보드', group: '화면', keywords: '특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
+  { key: 'keyassist', label: '보조 키보드', group: '화면', keywords: '받아쓰기 음성 마이크 특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
   { key: 'display', label: '화면 표시', group: '화면', keywords: '배율 글자 크기 터미널 에디터 확대 축소 scale', icon: (c) => <TextAa size={18} color={c} /> },
   { key: 'notifications', label: '알림', group: '화면', keywords: '완료 승인 요청 무음', icon: (c) => <Bell size={18} color={c} /> },
   { key: 'account', label: '계정', group: '계정 및 기기', keywords: '프로필 닉네임 로그인 암호화 기기 로그아웃 탈퇴', icon: (c) => <UserIc size={18} color={c} /> },
@@ -391,7 +393,8 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
   // LAN 직결 토글(기기 로컬, 기본 켬) — AsyncStorage 'cpt.lanDirect'. 실제 경로 판정은 lanLink 가 한다.
   const [lanDirect, setLanDirect] = useState(lanLink.isEnabled());
   useEffect(() => { void lanLink.loadEnabled().then(setLanDirect); }, []);
-  const kaEnabled = useKeyAssistEnabled(); // 보조 키보드(기본 켬 — 외장 키보드 사용 시 끔)
+  const kaEnabled = useKeyAssistEnabled();
+  const dictOk = useDictationAllowed(); // 보조 키보드(기본 켬 — 외장 키보드 사용 시 끔)
   const { theme, setTheme, resolvedScheme } = useTheme(); // 앱 테마 — 전환은 페이드+전체 리마운트
   const uiFont = useUiFont(); // 인터페이스 글꼴(계정 동기화)
   const langSetting = useLangSetting(); // 화면 언어(계정 동기화)
@@ -410,7 +413,7 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
         </Card>
       );
     }
-    if (sec === 'plugins' || sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
+    if (sec === 'skills' || sec === 'plugins' || sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
     if (sec === 'shortcuts') {
       // 명령 팔레트의 목록과 **같은 표**(palette/commands.ts)를 그린다 — 표에 줄을 더하면 두 곳에
       //  동시에 나타난다.
@@ -483,6 +486,9 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
         <Card>
           <Row label={i18n.t('보조 키보드 사용')} description={i18n.t('화면 아래에 Esc·Tab·Ctrl 같은 특수키 줄을 띄워요. 외장 키보드를 쓰면 꺼도 돼요.')}>
             <Toggle value={kaEnabled} onValueChange={(v) => void setKeyAssistEnabled(v)} />
+          </Row>
+          <Row label={i18n.t('받아쓰기')} description={i18n.t('마이크로 말한 글을 넣어요. 끄면 채팅과 보조키 패널의 마이크도 켜지지 않아요. 녹음은 저장하거나 서버로 보내지 않아요.')}>
+            <Toggle value={dictOk} onValueChange={(v) => { if (v) void ensureDictationConsent(); else void setDictationAllowed(false); }} />
           </Row>
           <Row label={i18n.t('보조키 배치')}>
             <Seg value={kbOS} options={[{ v: 'win', label: 'Windows' }, { v: 'mac', label: 'Mac' }]} onChange={(v) => void setKeyboardOS(v)} />

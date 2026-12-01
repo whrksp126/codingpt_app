@@ -111,3 +111,7 @@ export async function googleSuggest(q: string, limit = 5): Promise<string[]> {
     return arr.filter((t) => t && t !== s).slice(0, limit);
   } catch (_) { return []; }
 }
+
+/** 방문 기록 화면 — 전체 목록과 통째 바꾸기(지우기). */
+export async function listHistory(uid: number | string, cwd: string, host?: number | null): Promise<PreviewHistEntry[]> { try { return (await load(uid, cwd, host)).slice(); } catch (_) { return []; } }
+export async function replaceHistory(uid: number | string, cwd: string, host: number | null | undefined, entries: PreviewHistEntry[]): Promise<void> { await save(uid, cwd, host, entries); }

@@ -31,6 +31,10 @@ import { resolveAgentPresence, resolveToggleVisible, resolveChatReady, agentSigO
 import chatBeta from '../services/chatBeta';
 import AgentLogo, { AGENT_LOGO_BRANDS } from './AgentLogo';
 import { setPaneRect, removePaneRect, setTabRect, removeTabRect, registerMeasurer, unregisterMeasurer, getDragSrc, subscribeDragSrc, registerTabScroller, unregisterTabScroller, getDropTarget, subscribeDropTarget, type DragSrc } from './paneRegistry';
+import { FindBar, NotesTray, NoteSheet, HistorySheet, MarkupModal, noteWords, type BrowserNote } from './browser/BrowserExtras';
+import { notesText, NOTE_MAX, zoomStep } from './browser/browserModel';
+import { SendSheet, type SendSpec } from './git/GitSheets';
+import TermSearchBar, { type TermFind } from './TermSearchBar';
 import { registerPreviewControl, registerTermInsert, noteTermInsertFocus, pickTermInsert, chatAttachKey, insertAttachment, shq } from './uiControls';
 import { registerAutomation, getAutomation, isAutomationAllowedOrigin, AUTOMATION_MUTATING } from '../services/previewAutomation';
 import { uploadAttachmentBase64 } from '../services/attachmentUpload';
@@ -494,6 +498,8 @@ function ChatTabLayer({
 // ── 터미널 pane ──
 function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: { node: TerminalLeaf; ws: WorkspaceMeta; focused: boolean; cb: PaneCallbacks; notified?: boolean; hostOffline?: boolean; hidden?: boolean }) {
   const termRef = useRef<TerminalHandle>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findRes, setFindRes] = useState<TermFind | null>(null);
   // 알림 테두리 깜빡임 — notified true 동안 상시 표시, true→false(읽음) 순간 두 번 깜빡이고 사라짐(cmux 식).
   const notifAnim = useRef(new Animated.Value(notified ? 1 : 0)).current;
   const [showNotif, setShowNotif] = useState(!!notified);
@@ -576,6 +582,9 @@ function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: 
     if (!hasTerm) return;
     return registerTermInsert(node.id, {
       insert: (t: string) => termRef.current?.sendKey(t),
+      openFind: () => setFindOpen(true),
+      pasteClipboard: () => termRef.current?.pasteClipboard(),
+      clearScreen: () => termRef.current?.sendKey('\x0c'),
       isFocused: () => focusedRef.current,
       //  ★ 활성 탭이 터미널이 아니면(모바일 화면·IDE·프리뷰 탭) **그 pane 의 터미널 탭**을 본다 —
       //   폰에서는 모바일 화면이 이 pane 의 탭으로 들어오므로(좁은 화면 규칙) 활성 탭만 보면
@@ -876,6 +885,7 @@ function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: 
           키보드 입력이 안 됨(라이브미러 무입력 버그). 포커스는 WebView 의 onFocusChange 로만 처리. */}
       {/* 알림 테두리 — 탭바 아래 "본문 영역"에만(사용자 요구). 읽음(터치) 시 바로 안 사라지고
           두 번 깜빡이고 사라짐(cmux 식) — 절대배치 오버레이 + opacity 애니메이션(레이아웃 안 밀림). */}
+      {findOpen && activeIsTerm && !chatMode ? <TermSearchBar term={termRef as React.RefObject<TerminalHandle>} result={findRes} onClose={() => { setFindOpen(false); setFindRes(null); }} /> : null}
       <View style={{ flex: 1 }} onLayout={onBodyLayout}>
         {/* 탭 본문 전환은 절대배치 + opacity 토글 — display:none/flex:0 은 다시 보일 때 웹뷰
             리사이즈→xterm/CM 재맞춤이 돌아 전환이 느렸다. 숨겨도 레이아웃을 유지하면 즉시 뜬다. */}
@@ -928,6 +938,19 @@ function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: 
               const f = /^file:\/\/(?:localhost)?\/(?:Users|home)\/[^/]+\/([^?#]*)/i.exec(u);
               if (f) cb.onOpenFileInIde?.(decodeURIComponent(f[1]));
               else cb.onOpenLink?.(u);
+            }}
+            onFind={setFindRes}
+            onOpenPath={(raw) => {
+              const pth = raw.replace(/:\d+(:\d+)?$/, '');
+              const homeM = /^\/(?:Users|home)\/[^/]+\/(.*)$/.exec(pth);
+              if (homeM) cb.onOpenFileInIde?.(homeM[1]);
+              else if (pth.startsWith('~/')) cb.onOpenFileInIde?.(pth.slice(2));
+              else if (!pth.startsWith('/')) {
+                // 상대 경로는 이 워크스페이스 폴더 기준. ../ 는 접고, 폴더 밖으로 나가면 열지 않는다.
+                const parts: string[] = cwd.split('/').filter(Boolean); let ok = true;
+                for (const x of pth.split('/')) { if (!x || x === '.') continue; if (x === '..') { if (!parts.length) ok = false; parts.pop(); } else parts.push(x); }
+                if (ok) cb.onOpenFileInIde?.(parts.join('/'));
+              }
             }}
             // 입력 포커스 시 select 재발행 — 데몬의 pane→터미널 기억(paneCurrent)을 최신으로 둔다
             //  (재접속이 이 기억으로 이어진다). 크기는 건드리지 않는다 — 가져오기는 알약뿐이다.
@@ -1862,6 +1885,19 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
   const agentSeqRef = useRef(0);
   const toggleDevtoolsRef = useRef<() => void>(() => {}); // toggleDevtools 는 아래에서 정의 — ref 로 전방 참조(TDZ 회피)
 
+  // ── 묶음 H #28 — 찾기 · 주석 모음 · 방문 기록 · 그리기 · 확대 ──
+  const pvShell = useWorkspaceShell();
+  const [pvFind, setPvFind] = useState(false);
+  const [pvFindRes, setPvFindRes] = useState<{ n: number; i: number } | null>(null);
+  const [pvNotes, setPvNotes] = useState<BrowserNote[]>([]);
+  const [noteEdit, setNoteEdit] = useState<{ note: BrowserNote; at: number | null } | null>(null);
+  const [histOpen, setHistOpen] = useState(false);
+  const [markup, setMarkup] = useState<{ base64: string; w: number; h: number } | null>(null);
+  const [sendSpec, setSendSpec] = useState<SendSpec | null>(null);
+  const [pvZoom, setPvZoom] = useState(1);
+  const pvZoomRef = useRef(1);
+  const annotatingRef = useRef(false);
+  const zoomTo = (z: number) => { pvZoomRef.current = z; setPvZoom(z); webRef.current?.injectJavaScript(`document.documentElement.style.zoom=${JSON.stringify(String(z))};true;`); };
   // ── Design Mode(요소 선택, 라운드2 계약 §2) — 픽커 주입 → 선택 payload → 크롭샷 → 업로드 → 터미널 삽입 ──
   const pickingRef = useRef(false);              // 선택 오버레이 떠 있음(1회성)
   const [pickBusy, setPickBusy] = useState(false); // 선택 직후~삽입까지 처리 중(스피너·중복 선택 방지)
@@ -1932,6 +1968,12 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
       //  설명은 채팅·TUI 가 **같은 정보**를 쓴다. 다른 건 경로의 모양뿐 — TUI 는 인용한 경로,
       //   채팅은 그 자리에 칩이 들어간다.
       const desc = i18n.t('[디자인] ') + srcTxt + String(payload?.selector || '') + (text ? ` "${text}"` : '');
+      if (annotatingRef.current) {
+        annotatingRef.current = false;
+        const f = srcTxt ? srcTxt.trim().replace(/:\d+$/, '') : '';
+        setNoteEdit({ at: null, note: { intent: 'change', comment: '', url: curUrlRef.current || webUrlRef.current || '', selector: String(payload?.selector || ''), text, src: f ? { file: f, line: Number(payload?.src?.line) || 0 } : null, rect, image: abs } });
+        return;
+      }
       // 포커스 터미널 우선, 없으면 아무(최근) 터미널 — 그것도 없으면 안내(파일은 저장 유지).
       //  ★ 그 터미널을 **채팅으로 보고 있으면 채팅 컴포저로** 간다(2026-08-06): 예전엔 무조건 PTY 라
       //   채팅 모드에서는 보이지도 않는 곳으로 들어가 "아무 일도 안 일어난" 것처럼 보였다.
@@ -2415,6 +2457,10 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
           <PvBtn onPress={openPreviewMenu} active={tools} label={i18n.t('더 보기')}><DotsThreeVertical size={18} color={tools ? C.text : C.text2} weight="bold" /></PvBtn>
         </View>
       </View>
+      {pvFind ? <FindBar run={(js) => webRef.current?.injectJavaScript(js)} result={pvFindRes} onClose={() => { setPvFind(false); setPvFindRes(null); }} /> : null}
+      <NotesTray notes={pvNotes} onEdit={(i) => setNoteEdit({ note: pvNotes[i], at: i })} onAdd={() => { if (!pickBusyRef.current && pvNotes.length < NOTE_MAX) annotatingRef.current = startInspect(); }}
+        onSend={() => setSendSpec({ title: i18n.t('주석 보내기'), load: async () => notesText(pvNotes, noteWords()), onSent: () => setPvNotes([]) })}
+        onClear={() => showAppAlert({ title: i18n.t('주석을 비울까요?'), message: i18n.t('모은 주석 {n}개가 사라집니다.', { n: pvNotes.length }), buttons: [{ text: i18n.t('취소'), style: 'cancel' }, { text: i18n.t('비우기'), style: 'destructive', onPress: () => setPvNotes([]) }] })} />
       <View
         style={{ flex: 1 }}
         onLayout={(e) => { bodyHRef.current = e.nativeEvent.layout.height; bodyWRef.current = e.nativeEvent.layout.width; }}
@@ -2488,12 +2534,15 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
                       if (o.ok) pend.resolve(o.result);
                       else pend.reject(new Error(String(o.error || i18n.t('페이지 실행 실패'))));
                     }
+                  } else if (d && d.__cptFindR) {
+                    setPvFindRes({ n: Number(d.__cptFindR.n) || 0, i: Number(d.__cptFindR.i) });
                   } else if (d && d.__cptPick) {
                     // Design Mode 픽커 회신 — picked=선택 확정(처리 시작), cancel=취소, crop=크롭 대기표 매칭.
                     const pk = d.__cptPick;
                     if (pk.type === 'picked') {
                       void onPicked(pk.payload || {});
                     } else if (pk.type === 'cancel') {
+                      annotatingRef.current = false;
                       pickingRef.current = false;
                     } else if (pk.type === 'crop') {
                       const pend = cropPendingRef.current.get(String(pk.id));
@@ -2518,6 +2567,7 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
               // 내비게이션/리로드마다 다크 필터·CDP(chobitsu) 재주입 — 문서가 갈리면 페이지 상태가 사라짐.
               //  DevTools 프론트엔드 WebView 는 그대로 두고 재동기화만(PC 인스펙터처럼 열림 유지).
               onLoadEnd={() => {
+                if (pvZoomRef.current !== 1) zoomTo(pvZoomRef.current);
                 if (filterDarkRef.current) webRef.current?.injectJavaScript(PREVIEW_DARK_ON);
                 if (toolsRef.current) void resyncDevtools();
                 pickingRef.current = false; // 새 문서 로드 = 픽커 DOM 소멸(선택 모드 자연 종료)
@@ -2621,6 +2671,25 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
                 onPress={() => { void toggleDevtoolsRef.current(); }} />
               <MenuRow icon={<Crosshair size={17} color={C.text3} />} label={pickBusy ? i18n.t('요소 선택 (처리 중…)') : i18n.t('요소 선택')} disabled={!webUrl}
                 onPress={() => afterMenu(() => { if (!pickBusyRef.current) startInspect(); })} />
+              <MenuRow icon={<Crosshair size={17} color={C.text3} />} label={i18n.t('주석 더하기')} disabled={!webUrl || pvNotes.length >= NOTE_MAX}
+                onPress={() => afterMenu(() => { if (!pickBusyRef.current) annotatingRef.current = startInspect(); })} />
+              <MenuRow icon={<Palette size={17} color={C.text3} />} label={i18n.t('화면에 그리기')} disabled={!webUrl}
+                onPress={() => afterMenu(() => { void (async () => {
+                  try {
+                    const shot: any = await getAutomation(metaKey)?.screenshot();
+                    if (!shot?.base64) return;
+                    const uri = 'data:image/jpeg;base64,' + shot.base64;
+                    Image.getSize(uri, (w, h) => setMarkup({ base64: shot.base64, w, h }), () => { /* 읽지 못함 */ });
+                  } catch (e: any) { showAppAlert({ title: i18n.t('화면에 그리기'), message: String(e?.message || e) }); }
+                })(); })} />
+              <MenuRow icon={<MagnifyingGlass size={17} color={C.text3} />} label={i18n.t('페이지에서 찾기')} disabled={!webUrl} onPress={() => afterMenu(() => setPvFind(true))} />
+              <MenuRow icon={<MagnifyingGlass size={17} color={C.text3} />} label={i18n.t('확대/축소')} disabled={!webUrl}
+                trailing={(<View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Button size="sm" label="−" onPress={() => zoomTo(zoomStep(pvZoomRef.current, -1))} />
+                  <Button size="sm" label={`${Math.round(pvZoom * 100)}%`} onPress={() => zoomTo(1)} />
+                  <Button size="sm" label="+" onPress={() => zoomTo(zoomStep(pvZoomRef.current, 1))} />
+                </View>)} />
+              <MenuRow icon={<Globe size={17} color={C.text3} />} label={i18n.t('방문 기록')} onPress={() => afterMenu(() => setHistOpen(true))} />
               <MenuRow icon={<UploadSimple size={17} color={C.text3} />} label={i18n.t('스냅샷 등록')} disabled={!webUrl}
                 onPress={() => afterMenu(() => { void onSaveSnapshot(); })} />
               <MenuRow icon={<ArrowSquareOut size={17} color={C.text3} />} label={i18n.t('외부 열기')} disabled={!webUrl}
@@ -2628,6 +2697,19 @@ function PreviewBody({ cwd, host = null, url, metaKey, onUrlChange, onFocus }: {
             </Pressable>
           </Pressable>
         </Modal>
+        <NoteSheet note={noteEdit?.note || null} isNew={noteEdit?.at == null} onClose={() => setNoteEdit(null)}
+          onRemove={() => { const at = noteEdit?.at; setNoteEdit(null); setPvNotes((n) => n.filter((_, i) => i !== at)); }}
+          onSave={(n, again) => { const at = noteEdit?.at; setNoteEdit(null); setPvNotes((l) => (at == null ? [...l, n] : l.map((x, i) => (i === at ? n : x)))); if (again) setTimeout(() => { annotatingRef.current = startInspect(); }, 350); }} />
+        <HistorySheet open={histOpen} uid={uidRef.current} cwd={cwd} host={host ?? null} onClose={() => setHistOpen(false)} onPick={(u) => { void load(u); }} />
+        <SendSheet git={{ ctx: { cwd, host: host ?? null }, say: () => { /* 시트가 닫히면 끝 */ } } as any} wsId={pvShell.activeWsId || ''} spec={sendSpec} onClose={() => setSendSpec(null)} />
+        <MarkupModal image={markup} onClose={() => setMarkup(null)} onDone={(b64) => { setMarkup(null); void (async () => {
+          try {
+            const abs = await uploadAttachmentBase64(b64, host ?? null, 'markup-');
+            const desc = `${i18n.t('[화면 표시]')} ${curUrlRef.current || ''}`;
+            const where = await insertAttachment({ text: desc, line: `${desc} ${shq(abs)} `, path: abs, image: true, base64: b64 });
+            if (!where) showAppAlert({ title: i18n.t('화면에 그리기'), message: `${i18n.t('삽입할 터미널이 없어요. 파일은 저장됐어요:')}\n${abs}` });
+          } catch (e: any) { showAppAlert({ title: i18n.t('화면에 그리기'), message: String(e?.message || e) }); }
+        })(); }} />
         <PortsSheet
           visible={portsSheet}
           cwd={cwd}

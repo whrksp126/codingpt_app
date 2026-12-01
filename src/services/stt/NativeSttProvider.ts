@@ -1,3 +1,4 @@
+import { ensureDictationConsent } from '../../utils/dictationConsent';
 import type { SttProvider, SttStartOptions } from './SttProvider';
 import { addSpeechListener, isNativeSpeechLinked, nativeSpeech } from './nativeSpeech';
 
@@ -24,7 +25,9 @@ export const NativeSttProvider: SttProvider = {
     return nativeSpeech.isAvailable();
   },
 
-  requestPermission() {
+  // 우리 허락이 먼저 — 허락하기 전에는 OS 권한도 묻지 않고 마이크도 켜지 않는다(채팅·보조키 패널·받아쓰기 공통).
+  async requestPermission() {
+    if (!(await ensureDictationConsent())) return false;
     return nativeSpeech.requestPermission();
   },
 

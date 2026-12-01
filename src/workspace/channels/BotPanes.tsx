@@ -20,6 +20,7 @@ import { haptic } from '../../animations/haptics';
 import * as i18n from '../../i18n/index.ts';
 import ChatMarkdown from '../chat/ChatMarkdown';
 import * as api from '../../services/channelService';
+import daemonService from '../../services/daemonService';
 import type { Channel, BotItem, BotAutomation, ItemStatus, ChannelLevel, McpCatalogEntry, McpServer } from '../../services/channelService';
 import { useChannels, putItem, putAutomation, dropAutomation, loadItems, loadAutomations, putChannel } from './channelStore';
 import { avatarSource } from './mascots';
@@ -127,6 +128,66 @@ export function SelectRow<T extends string | number | null>({ label, value, opti
 }
 
 // ── 홈(할 일) ──────────────────────────────────────────────────────────────────
+/** 할 일 직접 추가 — [맡기기] 는 바로 봇에게, [나중에] 는 '다음에 할 일' 로. */
+function AddItem({ ch, say }: { ch: Channel; say: (m: string) => void }) {
+  const C = v2.colors;
+  const [v, setV] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async (start: boolean) => {
+    const title = v.trim();
+    if (!title || busy) return;
+    if (start && (!ch.deviceId || !ch.cwd)) { say(t('봇이 일할 PC·폴더를 먼저 정해 주세요')); return; }
+    setBusy(true);
+    try { const r = await api.addItem(ch.id, { title, start }); if (r.item) putItem(r.item); setV(''); say(start ? t('봇에게 맡겼어요') : t('다음에 할 일에 넣었어요')); }
+    catch (e: any) { say(errText(e)); void loadItems(ch.id); }
+    setBusy(false);
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <TextInput value={v} onChangeText={setV} maxLength={200} placeholder={t('할 일 추가')} placeholderTextColor={C.textDim} onSubmitEditing={() => { void go(true); }} style={{ color: C.text, backgroundColor: C.elevated2, borderRadius: v2.radius.md, paddingHorizontal: 12, height: 42, fontSize: v2.font.size.small }} />
+      {v.trim() ? <View style={{ flexDirection: 'row', gap: 8 }}><Button stretch size="sm" label={t('나중에')} disabled={busy} onPress={() => { void go(false); }} /><Button stretch size="sm" variant="primary" label={t('맡기기')} busy={busy} onPress={() => { void go(true); }} /></View> : null}
+    </View>
+  );
+}
+
+/** 봇이 일하는 폴더(읽기만). */
+export function BotFiles({ ch }: { ch: Channel }) {
+  const C = v2.colors;
+  const root = String(ch.cwd || '').replace(/^~\/?/, '').replace(/^\/(?:Users|home)\/[^/]+\/?/, '').replace(/\/+$/, '');
+  const [items, setItems] = useState<{ path: string }[] | null>(null);
+  const [err, setErr] = useState(''); const [dir, setDir] = useState(''); const [file, setFile] = useState<{ path: string; text: string } | null>(null); const [gen, setGen] = useState(0);
+  useEffect(() => {
+    let on = true; setItems(null); setErr('');
+    if (!ch.deviceId || !ch.cwd) return undefined;
+    daemonService.fsTree(root, ch.deviceId).then((r) => { if (on) setItems(r.items || []); }).catch((e) => { if (on) setErr(String(e?.message || e)); });
+    return () => { on = false; };
+  }, [ch.id, ch.deviceId, root, gen, ch.cwd]);
+  const rows = useMemo(() => {
+    const pre = dir ? dir + '/' : ''; const m = new Map<string, boolean>();
+    for (const x of items || []) { if (!x.path.startsWith(pre)) continue; const rest = x.path.slice(pre.length); const k = rest.indexOf('/'); m.set(k < 0 ? rest : rest.slice(0, k), k >= 0); }
+    return [...m.entries()].sort((a, b) => Number(b[1]) - Number(a[1]) || a[0].localeCompare(b[0])).slice(0, 500);
+  }, [items, dir]);
+  const open = (path: string) => {
+    setFile({ path, text: t('여는 중…') });
+    daemonService.fsRead(`${root}/${path}`, { host: ch.deviceId }).then((r: any) => setFile({ path, text: r?.binary ? t('바이너리 파일은 열 수 없습니다.') : r?.tooLarge ? t('파일이 너무 큽니다(2MB 초과).') : String(r?.content ?? '').slice(0, 100000) })).catch((e) => setFile({ path, text: String(e?.message || e) }));
+  };
+  if (!ch.deviceId || !ch.cwd) return <Text style={{ color: C.text3, padding: 14, fontSize: v2.font.size.small }}>{t('봇이 일할 PC·폴더를 먼저 정해 주세요')}</Text>;
+  return (
+    <ScrollView contentContainerStyle={{ padding: 14 }}>
+      <PressableRow minHeight={38} onPress={() => { if (file) setFile(null); else if (dir) setDir(dir.split('/').slice(0, -1).join('/')); else setGen((g) => g + 1); }} style={{ justifyContent: 'center' }}>
+        <Text numberOfLines={1} style={{ color: C.text3, fontSize: v2.font.size.caption }}>{file ? `‹ ${file.path}` : dir ? `‹ ${dir}` : `${root.split('/').pop() || '~'} · ${t('다시 확인')}`}</Text>
+      </PressableRow>
+      {file ? <Text selectable style={{ color: C.text, fontFamily: v2.font.mono, fontSize: 12, lineHeight: 18 }}>{file.text}</Text>
+        : err ? <Text style={{ color: C.error, fontSize: v2.font.size.small }}>{err}</Text>
+          : !items ? <View style={{ alignItems: 'center', paddingVertical: 20 }}><Spinner size={16} /></View>
+            : rows.length ? rows.map(([name, isDir]) => (
+              <PressableRow key={name} minHeight={42} onPress={() => { const p = dir ? `${dir}/${name}` : name; if (isDir) setDir(p); else open(p); }} style={{ justifyContent: 'center' }}>
+                <Text numberOfLines={1} style={{ color: C.text, fontSize: v2.font.size.small }}>{isDir ? `${name}/` : name}</Text>
+              </PressableRow>
+            )) : <Text style={{ color: C.text3, fontSize: v2.font.size.small }}>{t('빈 폴더예요')}</Text>}
+    </ScrollView>
+  );
+}
+
 export function BotHome({ ch, say, runsOn, onSettings, initialItem }: { ch: Channel; say: (m: string) => void; runsOn: string; onSettings: () => void; initialItem?: number | null }) {
   const C = v2.colors;
   const st = useChannels();
@@ -143,6 +204,7 @@ export function BotHome({ ch, say, runsOn, onSettings, initialItem }: { ch: Chan
       list,
     };
   }, [items]);
+  const upNext = (st.automations[ch.id] || []).filter((a) => a.enabled && a.kind === 'schedule' && a.nextRunAt).sort((a, b) => Date.parse(a.nextRunAt!) - Date.parse(b.nextRunAt!)).slice(0, 3);
   const open = openN != null ? (items || []).find((x) => x.number === openN) || null : null;
   if (open) return <ItemDetail ch={ch} it={open} say={say} onBack={() => setOpenN(null)} />;
   return (
@@ -158,7 +220,14 @@ export function BotHome({ ch, say, runsOn, onSettings, initialItem }: { ch: Chan
         <Monitor size={13} color={C.text3} strokeWidth={SW} />
         <Text numberOfLines={1} style={{ flex: 1, color: C.text3, fontSize: v2.font.size.caption }}>{runsOn}</Text>
       </PressableRow>
+      <AddItem ch={ch} say={say} />
       {!items ? <View style={{ alignItems: 'center', paddingVertical: 20 }}><Spinner size={16} /></View> : null}
+      {upNext.length ? (
+        <View style={{ gap: 2 }}>
+          <SecHead label={t('다음 예정')} />
+          {upNext.map((a) => <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34 }}><Text numberOfLines={1} style={{ flex: 1, color: C.text2, fontSize: v2.font.size.small }}>{a.name}</Text><Text style={{ color: C.text3, fontSize: v2.font.size.caption }}>{clockText(a.nextRunAt)}</Text></View>)}
+        </View>
+      ) : null}
       {groups.needs.length ? (
         <View style={{ gap: 8 }}>
           <SecHead label={t('결정 필요')} count={groups.needs.length} />

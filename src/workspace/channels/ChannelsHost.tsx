@@ -10,7 +10,7 @@ import ReAnimated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   PanelLeft, Plus, ChevronLeft, Ellipsis, ArrowUp, X, ExternalLink, Reply, Check, Monitor, MessageSquare, Square,
-  BellRing, CalendarClock, Zap, CircleCheck, ChevronRight, LayoutTemplate, ListTodo, House, Plug, Pencil,
+  BellRing, CalendarClock, Zap, CircleCheck, ChevronRight, LayoutTemplate, ListTodo, House, Folder, Plug, Pencil,
 } from 'lucide-react-native';
 import { v2 } from '../../theme/v2Tokens';
 import { PressableRow, IconButton, Button, Sheet, PressableScale, Toggle } from '../../components/ui';
@@ -27,7 +27,7 @@ import {
   useChannels, closeChannels, selectChannel, setChannelsBackHandler, refreshChannels, loadMessages, loadOlder,
   putChannel, putMessage, dropChannel, needsYouCount,
 } from './channelStore';
-import { BotAvatar, BotHome, AutomationsPane, ConnectPane, SoulMemoryBlock, SelectRow, Spinner, MODE_OPTS, errText, clockText, runsOnText, type Badge } from './BotPanes';
+import { BotAvatar, BotHome, BotFiles, AutomationsPane, ConnectPane, SoulMemoryBlock, SelectRow, Spinner, MODE_OPTS, errText, clockText, runsOnText, type Badge } from './BotPanes';
 import { useHome, HOME_TAB_BAR_HEIGHT } from '../home/homeUi';
 import { MASCOTS } from './mascots';
 import { cwdToWire, sameCwd } from './cwd';
@@ -70,7 +70,7 @@ export function activityLine(c: Channel, activity: { state: string | null; text:
   return c.lastPreview || c.description || t('아직 대화가 없어요');
 }
 
-type PanelTab = 'home' | 'auto' | 'connect';
+type PanelTab = 'home' | 'auto' | 'files' | 'connect';
 
 export default function ChannelsHost() {
   const C = v2.colors;
@@ -580,7 +580,7 @@ function PanelSheet({ ch, tab, item, onTab, onClose, say, runsOn, onSettings }: 
   const [visible, setVisible] = useState(true);
   const close = () => { setVisible(false); setTimeout(onClose, 220); };
   const needs = needsYouCount(ch.id);
-  const tabs: [PanelTab, string, React.ComponentType<any>, number][] = [['home', t('홈'), House, needs], ['auto', t('자동화'), CalendarClock, 0], ['connect', t('연결'), Plug, 0]];
+  const tabs: [PanelTab, string, React.ComponentType<any>, number][] = [['home', t('홈'), House, needs], ['auto', t('자동화'), CalendarClock, 0], ['files', t('파일'), Folder, 0], ['connect', t('연결'), Plug, 0]];
   return (
     <Sheet visible={visible} onClose={close} title={ch.name} maxHeightPct={0.9}>
       <View style={{ flexDirection: 'row', gap: 4, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: C.border }}>
@@ -595,7 +595,7 @@ function PanelSheet({ ch, tab, item, onTab, onClose, say, runsOn, onSettings }: 
       </View>
       <View style={{ flexShrink: 1, minHeight: 280, marginHorizontal: -14 }}>
         {tab === 'home' ? <BotHome ch={ch} say={say} runsOn={runsOn} onSettings={onSettings} initialItem={item != null && item > 0 ? item : null} />
-          : tab === 'auto' ? <AutomationsPane ch={ch} say={say} /> : <ConnectPane ch={ch} say={say} />}
+          : tab === 'auto' ? <AutomationsPane ch={ch} say={say} /> : tab === 'files' ? <BotFiles ch={ch} /> : <ConnectPane ch={ch} say={say} />}
       </View>
     </Sheet>
   );

@@ -10,6 +10,7 @@ import { haptic } from '../../animations/haptics';
 import { taskRpc, hostHasCap } from '../../services/taskService';
 import { startErrorText } from '../start/startText';
 import { inputStyle } from '../start/StartFields';
+import SkillsScreen from './SkillsScreen';
 import PluginsScreen from '../plugins/PluginsScreen';
 import { useWorkspaceShell } from '../../contexts/WorkspaceShellContext';
 import { openTaskTerminal } from '../tasks/tasksUi';
@@ -23,7 +24,7 @@ const FAIL: Record<string, string> = { ACCOUNT_NOT_FOUND: '계정을 찾을 수 
 const errOf = (e: any) => (FAIL[e?.code] ? t(FAIL[e.code]) : startErrorText(e?.code));
 const fail = (e: any) => Alert.alert(t('하지 못했어요'), errOf(e));
 const call = <T = any,>(host: number, m: string, p: Record<string, unknown> = {}) => taskRpc<T>(m, p, host);
-export type ManageKind = 'accounts' | 'usage' | 'cleanup' | 'resources' | 'plugins';
+export type ManageKind = 'accounts' | 'usage' | 'cleanup' | 'resources' | 'plugins' | 'skills';
 
 let lastHost = 0;
 /** PC 고르기 + 쓸 수 없는 이유. */
@@ -34,7 +35,7 @@ export default function ManageScreen({ kind, onClose }: { kind: ManageKind; onCl
   useEffect(() => { if (!host && pcs.length) setHost(Number((pcs.find((d: any) => d.online !== false) || pcs[0]).id)); }, [host, pcs]);
   useEffect(() => { if (host) lastHost = host; }, [host]);
   const d = pcs.find((x: any) => Number(x.id) === host);
-  const why = !d ? t('연결된 PC 가 없어요') : d.online === false ? t('이 PC 가 꺼져 있어요') : hostHasCap(host, kind === 'plugins' ? 'plugin.v1' : 'manage.v1') === false ? t('그 PC 의 CodingPT 앱을 업데이트하면 쓸 수 있어요') : null;
+  const why = !d ? t('연결된 PC 가 없어요') : d.online === false ? t('이 PC 가 꺼져 있어요') : hostHasCap(host, kind === 'plugins' ? 'plugin.v1' : kind === 'skills' ? 'notes.v1' : 'manage.v1') === false ? t('그 PC 의 CodingPT 앱을 업데이트하면 쓸 수 있어요') : null;
   const wss = S.workspaces.filter((w: any) => Number(w.hostDeviceId) === host && w.localPath != null);
   const shell = useRef(S); shell.current = S;
   const goTerm = (wsId: string, tid: number) => { onClose(); setTimeout(() => { void openTaskTerminal(() => shell.current, wsId, tid, false); }, 350); };
@@ -43,7 +44,7 @@ export default function ManageScreen({ kind, onClose }: { kind: ManageKind; onCl
     <View style={{ gap: 16 }}>
       {pcs.length > 1 ? <Seg items={pcs.map((x: any) => [Number(x.id), x.name || 'PC'])} value={host} onChange={setHost} /> : null}
       {why ? <Text style={{ color: C.text3, fontSize: 14, paddingVertical: 24, textAlign: 'center' }}>{why}</Text>
-        : kind === 'plugins' ? <PluginsScreen key={host} host={host} /> : kind === 'accounts' ? <Accounts key={host} {...P} /> : kind === 'usage' ? <Usage key={host} {...P} /> : kind === 'cleanup' ? <Cleanup key={host} {...P} /> : <Resources key={host} {...P} />}
+        : kind === 'plugins' ? <PluginsScreen key={host} host={host} /> : kind === 'skills' ? <SkillsScreen key={host} host={host} cwd={String(wss.find((w: any) => String(w.id) === P.activeWs)?.localPath || '')} /> : kind === 'accounts' ? <Accounts key={host} {...P} /> : kind === 'usage' ? <Usage key={host} {...P} /> : kind === 'cleanup' ? <Cleanup key={host} {...P} /> : <Resources key={host} {...P} />}
     </View>
   );
 }

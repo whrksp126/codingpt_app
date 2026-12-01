@@ -43,6 +43,10 @@ export interface TerminalHandle {
    *  · sendKey 와의 차이: sendKey 는 원문을 그대로 보내 개행이 곧 Enter 가 된다(단일 키/시퀀스용).
    */
   paste: (text: string) => void;
+  /** 화면+과거에서 찾기. dir 0=처음부터(입력 중) · 1=다음 · -1=이전. q 가 비면 강조를 지운다. 결과는 onFind. */
+  find: (q: string, o: { cs?: boolean; re?: boolean }, dir: number) => void;
+  /** 네이티브 클립보드를 읽어 붙여넣기 */
+  pasteClipboard: () => void;
   /** 크기 소유권 가져오기 — 네이티브 알약 버튼이 부른다. */
   claim: () => void;
 }
@@ -51,6 +55,10 @@ interface Props {
   /** 터미널 스트림 WS URL — null 이면 "아직 토큰 발급 전"(웹뷰는 미리 부팅해 두고 연결만 미룬다). */
   wsUrl: string | null;
   onReady?: () => void;
+  /** 찾기 결과 — n 은 최대 999(more=더 있음), i 는 0부터(없으면 -1) */
+  onFind?: (r: { n: number; i: number; more: boolean; bad?: boolean }) => void;
+  /** 터미널 글 속 파일 경로를 눌렀다(에이전트 화면의 "src/a.ts:12" 등) */
+  onOpenPath?: (path: string) => void;
   /** 사용자가 터미널에 입력한 한 줄 명령(Enter 확정) — dev 명령 자동 미리보기 등에 사용 */
   onCommand?: (line: string) => void;
   /** 모디파이어 조합키가 실제로 실행됨 → RN 이 once 모디파이어 해제 */
@@ -661,7 +669,7 @@ const buildHtml = (fontPx: number, palette: TermPalette, mcr: number, fontFamily
       var __doPaste = function(){ post({ type:'paste-request' }); };   // RN 이 네이티브 클립보드 읽어 __term_paste 로 주입
       var __doSelectAll = function(){ try { term.selectAll(); } catch(e){} };
       // RN → 붙여넣기: bracketed paste 모드면 마커로 감싸 앱(claude 등)이 리터럴로 받게(자동실행 방지).
-      window.__term_paste = function(s){ try { var txt = String(s == null ? '' : s); if (!txt) return; var bp = false; try { bp = !!(term.modes && term.modes.bracketedPasteMode); } catch(e){} send(bp ? ('\\x1b[200~' + txt + '\\x1b[201~') : txt); } catch(e){} };
+      window.__term_paste = function(s){ try { var txt = String(s == null ? '' : s); if (!txt) return; var bp = false; try { bp = !!(term.modes && term.modes.bracketedPasteMode); } catch(e){} txt = txt.replace(/\\r?\\n/g, '\\r'); if (bp) { var pv; do { pv = txt; txt = txt.replace(/\\x1b\\[20[01]~/g, ''); } while (pv !== txt); } var full = bp ? ('\\x1b[200~' + txt + '\\x1b[201~') : txt; for (var pi = 0; pi < full.length;) { var pj = Math.min(full.length, pi + 16384), pc = full.charCodeAt(pj - 1); if (pj < full.length && pc >= 0xd800 && pc <= 0xdbff) pj--; send(full.slice(pi, pj)); pi = pj; } } catch(e){} };
       window.__term_focus = function(){ try { term.focus(); } catch(e){} };
       window.__term_blur = function(){ try { if (__ta && __ta.blur) __ta.blur(); if (term.blur) term.blur(); } catch(e){} };
       // 현재 입력 라인 추정(명령 감지용) — Enter 시 onCommand 로 보고, 백스페이스/Ctrl-C 로 보정.
@@ -1082,7 +1090,54 @@ const buildHtml = (fontPx: number, palette: TermPalette, mcr: number, fontFamily
           var url = m[0].replace(/[.,;:!?)\\]}>]+$/, '');
           if (tapped >= m.index - 1 && tapped <= m.index + url.length) return url;
         }
+        // 파일 경로(폴더 구분자 + 확장자) — 주소가 아닐 때만.
+        var pr = /(?:~\\/|\\.{1,2}\\/|\\/)?(?:[\\w.@+-]+\\/)+[\\w.@+-]+\\.[A-Za-z0-9]{1,8}(?::\\d+(?::\\d+)?)?/g;
+        while ((m = pr.exec(s))) {
+          if (m.index > 0 && /[\\w@:]/.test(s.charAt(m.index - 1))) continue;
+          if (tapped >= m.index && tapped <= m.index + m[0].length - 1) return 'path:' + m[0];
+        }
         return null;
+      };
+      // ── 찾기 — 라이브 버퍼 하나(과거 포함). 줄바꿈으로 이어진 줄은 한 글로 본다.
+      var __find = { list: [], i: -1, more: false };
+      window.__term_find = function(q, cs, re, dir){
+        try {
+          if (!q) { __find = { list: [], i: -1, more: false }; term.clearSelection(); post({ type:'find', n:0, i:-1, more:false }); return; }
+          if (dir && __find.key === q + '|' + cs + '|' + re && __find.list.length) {
+            __find.i = (__find.i + dir + __find.list.length) % __find.list.length;
+          } else {
+            var rx;
+            try { rx = new RegExp(re ? q : q.replace(/[.*+?^$\\{}()|[\\]\\\\]/g, '\\\\$&'), cs ? 'g' : 'gi'); } catch(_e) { post({ type:'find', n:0, i:-1, more:false, bad:true }); return; }
+            var buf = term.buffer.active, list = [], more = false, y = 0;
+            while (y < buf.length && !more) {
+              var s = '', pos = [], top = y;
+              do {
+                var line = buf.getLine(y);
+                if (line) for (var x = 0; x < line.length; x++) { var cell = line.getCell(x); if (!cell || cell.getWidth() === 0) continue; var ch = cell.getChars() || ' '; for (var k = 0; k < ch.length; k++) pos.push(y * term.cols + x); s += ch; }
+                y++;
+              } while (y < buf.length && y - top < 200 && buf.getLine(y) && buf.getLine(y).isWrapped);
+              s = s.replace(/\\s+$/, '');
+              var m; rx.lastIndex = 0;
+              while ((m = rx.exec(s))) {
+                if (!m[0]) { rx.lastIndex++; continue; }
+                if (list.length >= 999) { more = true; break; }
+                var a = pos[m.index], b = pos[m.index + m[0].length - 1];
+                list.push([a, b - a + 1]);
+              }
+            }
+            // 지금 보는 자리에서 가장 가까운 아래쪽(없으면 마지막)부터.
+            var from = buf.viewportY * term.cols, at = list.length - 1;
+            for (var j = 0; j < list.length; j++) if (list[j][0] >= from) { at = j; break; }
+            __find = { key: q + '|' + cs + '|' + re, list: list, i: at, more: more };
+          }
+          var hit = __find.list[__find.i];
+          if (hit) {
+            var row = Math.floor(hit[0] / term.cols);
+            term.select(hit[0] % term.cols, row, hit[1]);
+            term.scrollToLine(Math.max(0, row - Math.floor(term.rows / 3)));
+          } else term.clearSelection();
+          post({ type:'find', n: __find.list.length, i: __find.i, more: __find.more });
+        } catch(e) {}
       };
       __tEl.addEventListener('touchstart', function(e){
         if (!e.touches || e.touches.length !== 1) { __swActive = false; __clearLp(); return; }
@@ -1149,6 +1204,7 @@ const buildHtml = (fontPx: number, palette: TermPalette, mcr: number, fontFamily
           if (__url) {
             __linkTapUntil = Date.now() + 700;   // 뒤따르는 호환 마우스 이벤트가 xterm 포커스(=키보드)를 켜지 않게
             try { e.preventDefault(); } catch(_e){}
+            if (__url.indexOf('path:') === 0) post({ type:'open-path', path:__url.slice(5) }); else
             post({ type:'open-link', url:__url });
             return;
           }
@@ -1199,7 +1255,7 @@ const buildHtml = (fontPx: number, palette: TermPalette, mcr: number, fontFamily
 </html>`;
 };
 
-const TerminalWebView = forwardRef<TerminalHandle, Props>(({ wsUrl, onReady, onCommand, onVmodConsume, onFocusChange, onNotify, onWsOpen, onWsDead, onWsHealthy, onIncompatible, onInteract, onAppKey, onOwner, onOpenLink }, ref) => {
+const TerminalWebView = forwardRef<TerminalHandle, Props>(({ wsUrl, onReady, onCommand, onVmodConsume, onFocusChange, onNotify, onWsOpen, onWsDead, onWsHealthy, onIncompatible, onInteract, onAppKey, onOwner, onOpenLink, onOpenPath, onFind }, ref) => {
   const webRef = useRef<WebView>(null);
   const nativeInputRef = useRef<TextInput>(null);
   const nativeBufRef = useRef<NativeInputState>(emptyNativeInput());
@@ -1264,6 +1320,8 @@ const TerminalWebView = forwardRef<TerminalHandle, Props>(({ wsUrl, onReady, onC
     blur: () => { nativeInputRef.current?.blur(); webRef.current?.injectJavaScript('window.__term_blur && window.__term_blur(); true;'); },
     claim: () => { webRef.current?.injectJavaScript('window.__term_claim && window.__term_claim(); true;'); },
     paste: (text: string) => { webRef.current?.injectJavaScript(`window.__term_paste && window.__term_paste(${JSON.stringify(text)}); true;`); },
+    find: (q, o, dir) => { webRef.current?.injectJavaScript(`window.__term_find && window.__term_find(${JSON.stringify(q)}, ${!!o.cs}, ${!!o.re}, ${dir | 0}); true;`); },
+    pasteClipboard: () => { Promise.resolve(Clipboard.getString()).then((text) => { if (text) webRef.current?.injectJavaScript(`window.__term_paste && window.__term_paste(${JSON.stringify(String(text))}); true;`); }).catch(() => { /* noop */ }); },
   }), [focusNativeInput]);
 
   const onMessage = useCallback((e: any) => {
@@ -1292,6 +1350,8 @@ const TerminalWebView = forwardRef<TerminalHandle, Props>(({ wsUrl, onReady, onC
       else if (msg.type === 'notify') onNotify?.(String(msg.title || ''), String(msg.body || ''));
       else if (msg.type === 'focus') onFocusChange?.(!!msg.focused);
       else if (msg.type === 'open-link') onOpenLink?.(String(msg.url || ''));
+      else if (msg.type === 'open-path') onOpenPath?.(String(msg.path || ''));
+      else if (msg.type === 'find') onFind?.({ n: Number(msg.n) || 0, i: Number(msg.i), more: !!msg.more, bad: !!msg.bad });
       else if (msg.type === 'owner') onOwner?.({ viewer: !!msg.viewer, name: String(msg.name || '') });
       else if (msg.type === 'request-native-keyboard') focusNativeInput();
       else if (msg.type === 'interact') onInteract?.();

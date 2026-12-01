@@ -7,7 +7,7 @@
 // 좌표는 **0~1 비율**로 보낸다. 여기서 픽셀로 환산하면 표시 배율·회전이 바뀔 때마다 어긋난다 —
 //  기기 실제 픽셀을 아는 건 데몬뿐이다.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Image, Pressable, ActivityIndicator, ScrollView, PixelRatio, StyleSheet, Animated } from 'react-native';
+import { View, Text, Image, Pressable, ActivityIndicator, ScrollView, TextInput, Linking, PixelRatio, StyleSheet, Animated } from 'react-native';
 import {
   DeviceMobile, Power, Square,
   //  기기 조작 버튼 — 기기에서 보던 모양 그대로(안드로이드 ◁ ○ ▢ · 아이폰 홈은 집 · 잠금은 자물쇠).
@@ -565,6 +565,13 @@ export default function EmulatorBody({ host = null, deviceId, onDeviceChange, ac
     catch (e) { setErr(String((e as Error)?.message || e)); return false; }
   }, [deviceId, host, videoSize]);
 
+  // 글 넣기(묶음 H #29) — 글은 [보내기] 를 눌렀을 때만 간다. 키는 순서를 지킨다.
+  const [kbd, setKbd] = useState(false);
+  const [kbdText, setKbdText] = useState('');
+  const kq = useRef<Promise<unknown>>(Promise.resolve());
+  const sendOrdered = (body: Record<string, unknown>) => { kq.current = kq.current.then(() => send(body)).catch(() => { /* send 가 오류를 남긴다 */ }); };
+  const sendText = () => { if (!kbdText) return; sendOrdered({ type: 'text', text: kbdText }); setKbdText(''); };
+
   /**
    * 터치 한 단계를 흘린다. 좌표가 절대값이라 밀린 move 는 그냥 버려도 화면이 어긋나지 않는다.
    *  ★ **begin 이 실패했을 때만** 스트리밍을 끈다 — move/end 의 일시적 실패로 꺼 버리면
@@ -691,6 +698,12 @@ export default function EmulatorBody({ host = null, deviceId, onDeviceChange, ac
               ? i18n.t('안드로이드 SDK 도 Xcode 도 찾지 못했어요. PC 에 설치하면 여기 나타나요.')
               : i18n.t('켜져 있는 기기가 없어요.')}
           </Text>
+        ) : null}
+        {tools && (!tools.adb || !tools.simctl) ? (
+          <View style={{ gap: 6, marginTop: 8 }}>
+            {!tools.adb ? <Text onPress={() => { void Linking.openURL('https://developer.android.com/studio'); }} style={{ color: C.text3, fontSize: 12.5, lineHeight: 18 }}>{i18n.t('안드로이드')} — {i18n.t('Android Studio 를 설치하고 Device Manager 에서 가상 기기를 하나 만드세요.')}</Text> : null}
+            {!tools.simctl ? <Text onPress={() => { void Linking.openURL('https://developer.apple.com/xcode/'); }} style={{ color: C.text3, fontSize: 12.5, lineHeight: 18 }}>{i18n.t('아이폰 시뮬레이터')} — {i18n.t('Xcode 를 설치해 한 번 실행한 뒤 Settings > Components 에서 iOS 를 받으세요.')}</Text> : null}
+          </View>
         ) : null}
         {(devices || []).map((d) => (
           <PressableScale
@@ -899,6 +912,11 @@ export default function EmulatorBody({ host = null, deviceId, onDeviceChange, ac
             <EmuKeyIcon name={k} ios={dev?.kind === 'ios'} />
           </IconButton>
         )) : null}
+        {canInput ? (
+          <IconButton onPress={() => setKbd((v) => !v)} hitSlop={6} size={40} selected={kbd} accessibilityLabel={i18n.t('글 넣기')}>
+            <Text style={{ color: kbd ? C.text : C.text2, fontSize: 15, fontWeight: '700' }}>Aa</Text>
+          </IconButton>
+        ) : null}
         {/*  구분선 — 조작 키와 "에뮬레이터 전원" 은 성격이 다르다(하나는 기기 안, 하나는 기기 자체).
              ★ '기기 목록으로'(‹) 버튼은 뺐다(2026-08-06 사용자 지시). 끄면 목록으로 돌아간다. */}
         <View style={{
@@ -915,6 +933,16 @@ export default function EmulatorBody({ host = null, deviceId, onDeviceChange, ac
       </View>
       </View>
 
+      {kbd && canInput ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 6, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.surface }}>
+          <TextInput autoFocus value={kbdText} onChangeText={setKbdText} onSubmitEditing={sendText} blurOnSubmit={false} placeholder={i18n.t('기기에 넣을 글')} placeholderTextColor={C.textDim} autoCapitalize="none" autoCorrect={false} maxLength={8000}
+            style={{ flex: 1, height: 38, color: C.text, backgroundColor: C.elevated2, borderRadius: v2.radius.sm, paddingHorizontal: 10, fontSize: 14 }} />
+          {([['⌫', 'del', '지우기'], ['⏎', 'enter', '줄바꿈'], ['⇥', 'tab', '탭']] as const).map(([g, k, a]) => (
+            <Pressable key={k} accessibilityLabel={i18n.t(a)} onPress={() => sendOrdered({ type: 'key', key: k })} style={{ width: 36, height: 38, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.text2, fontSize: 16 }}>{g}</Text></Pressable>
+          ))}
+          <Pressable disabled={!kbdText} onPress={sendText} style={{ height: 38, paddingHorizontal: 10, justifyContent: 'center', opacity: kbdText ? 1 : 0.4 }}><Text style={{ color: C.text, fontSize: 13, fontWeight: '600' }}>{i18n.t('보내기')}</Text></Pressable>
+        </View>
+      ) : null}
       {/*  ★ 안내줄은 화면 아래에서 없앴다(2026-09-21 사용자 지시 — 화면이 깎이는 게 싫다).
            영상/조작 사유·오류·개입 사유는 위 종 버튼(알림함)으로 모으고, 새로 뜰 때만 잠깐 토스트로 띄운다.
            토스트·목록은 절대 배치(화면 위에 겹침)라 화면 크기를 건드리지 않는다. */}

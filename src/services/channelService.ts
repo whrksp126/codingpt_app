@@ -74,6 +74,7 @@ export const createBot = (input: BotInput) => call<{ channel: Channel }>('POST',
 export const updateBot = (id: number, input: BotInput) => call<{ channel: Channel }>('PATCH', `/${id}`, input);
 export const botTemplates = () => call<{ templates: BotTemplate[]; mcp: McpCatalogEntry[] }>('GET', '/templates');
 export const listItems = (id: number, all = false) => call<{ items: BotItem[] }>('GET', `/${id}/items${all ? '?all=1' : ''}`);
+export const addItem = (id: number, body: { title: string; description?: string; start?: boolean }) => call<{ item: BotItem }>('POST', `/${id}/items`, body, 40000);
 export const answerItem = (id: number, n: number, body: { text?: string; status?: ItemStatus }) =>
   call<{ item: BotItem }>('POST', `/${id}/items/${n}/answer`, body, 30000);
 export const listAutomations = (id: number) => call<{ automations: BotAutomation[] }>('GET', `/${id}/automations`);
