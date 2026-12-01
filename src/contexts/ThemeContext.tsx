@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colorScheme as nwColorScheme } from 'nativewind';
+import { useLookRev } from '../theme/pluginLook';
 import { applyV2Palette, v2ColorsDark, v2ColorsLight } from '../theme/v2Tokens';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
@@ -18,6 +19,8 @@ const STORAGE_KEY = 'app_theme';
 type ThemeContextValue = {
   theme: ThemePreference;
   resolvedScheme: 'light' | 'dark';
+  /** 테마 플러그인을 바꿀 때마다 오른다 — 리마운트 key 에 섞는다. */
+  lookRev: number;
   setTheme: (next: ThemePreference) => Promise<void>;
 };
 
@@ -113,6 +116,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const resolvedScheme = resolve(theme, systemScheme);
   // 자식 렌더 전에 v2 토큰 팔레트를 현재 테마로 교체(멱등 — 같은 값이면 no-op).
   // 소비처는 리마운트(App.tsx Main 의 key=resolvedScheme)로 새 값을 다시 읽는다.
+  const lookRev = useLookRev();   // 테마 플러그인을 바꾸면 같은 길로 다시 그린다(App.tsx 의 key)
   applyV2Palette(resolvedScheme);
 
   // 상태바 백업 동기화 — 시스템 테마 변경(Appearance)·초기 마운트·스토어 로드로 resolvedScheme 가
@@ -124,6 +128,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const value: ThemeContextValue = {
     theme,
     resolvedScheme,
+    lookRev,
     setTheme,
   };
 

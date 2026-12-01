@@ -1,3 +1,4 @@
+import { lookVars } from './pluginLook';
 import { Platform } from 'react-native';
 
 /**
@@ -108,7 +109,7 @@ export function currentScheme(): 'light' | 'dark' { return v2Scheme; }
 /** 테마 전환 — ThemeProvider 렌더에서 호출(멱등). 자식 렌더 전에 팔레트가 맞춰진다. */
 export function applyV2Palette(scheme: 'light' | 'dark') {
   v2Scheme = scheme;
-  Object.assign(v2Colors, scheme === 'light' ? v2ColorsLight : v2ColorsDark);
+  Object.assign(v2Colors, scheme === 'light' ? v2ColorsLight : v2ColorsDark, lookVars(scheme) || {});
   Object.assign(v2Syntax, scheme === 'light' ? v2SyntaxLight : v2SyntaxDark);
 }
 

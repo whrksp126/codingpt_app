@@ -6,6 +6,7 @@ import { KeyAssistOverlay } from './keyboard/KeyAssist';
 import { BACK_URL } from '../utils/service';
 import { useKeyboardOS, setKeyboardOS } from '../utils/keyboardOSSetting';
 import { useKaTheme, setKaTheme, useKaKeySize, setKaKeySize, useKaPanelKeySize, setKaPanelKeySize } from './keyboard/keyAssistSettings';
+import { useEditorEngine, setEditorEngine, type EditorEngine } from '../utils/editorEngine';
 import { useDisplayScale, setDisplayScale, DISPLAY_SCALE_PRESETS } from '../utils/displayScaleSetting';
 import { useSilenceWhenPcActive, setSilenceWhenPcActive } from '../utils/phoneAlertSetting';
 import lanLink from '../services/lanLink';
@@ -47,7 +48,7 @@ import { useLangSetting, setLangSetting, langOptions, deviceLang, type LangSetti
 const C = v2.colors;
 const R = v2.radius;
 
-type Section = 'agents' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
+type Section = 'agents' | 'plugins' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
 
 // 다른 화면(명령 팔레트의 "단축키 설정" 등)에서 특정 섹션으로 바로 들어오게 하는 통로.
 //  모달은 항상 마운트돼 있고 `open` 으로만 켜지므로, 열릴 때 한 번 소비한다.
@@ -64,6 +65,7 @@ const NAV: { key: Section; label: string; group: string; keywords: string; icon:
   { key: 'accounts', label: 'AI 계정', group: '에이전트', keywords: '로그인 전환 account switch 구독 회사 개인', icon: (c) => <UserIc size={18} color={c} /> },
   { key: 'usage', label: '사용 통계', group: '에이전트', keywords: '토큰 비용 token usage cost 모델 한도', icon: (c) => <Info size={18} color={c} /> },
   { key: 'appearance', label: '모양', group: '화면', keywords: '테마 다크 라이트 글꼴 폰트 터미널 스타일 언어 language locale 다국어 영어 english 日本語 中文 화면 편집', icon: (c) => <Palette size={18} color={c} /> },
+  { key: 'plugins', label: '플러그인', group: '화면', keywords: 'plugin 테마 theme 문법 아이콘 편집기 확장 extension', icon: (c) => <Palette size={18} color={c} /> },
   { key: 'shortcuts', label: '단축키', group: '화면', keywords: '키보드 keyboard shortcut 키 조합 팔레트 command palette 재바인딩', icon: (c) => <Keyboard size={18} color={c} /> },
   { key: 'keyassist', label: '보조 키보드', group: '화면', keywords: '특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
   { key: 'display', label: '화면 표시', group: '화면', keywords: '배율 글자 크기 터미널 에디터 확대 축소 scale', icon: (c) => <TextAa size={18} color={c} /> },
@@ -384,6 +386,7 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
   const kaPanelKeySize = useKaPanelKeySize();
   // 기기별 표시 배율 — 터미널/에디터 폰트 크기(기기 로컬, 열려있는 모든 터미널·에디터 즉시 반영).
   const displayScale = useDisplayScale();
+  const editorEngine = useEditorEngine();
   const silencePc = useSilenceWhenPcActive(); // PC 사용 중 이 폰 무음(기본 켬)
   // LAN 직결 토글(기기 로컬, 기본 켬) — AsyncStorage 'cpt.lanDirect'. 실제 경로 판정은 lanLink 가 한다.
   const [lanDirect, setLanDirect] = useState(lanLink.isEnabled());
@@ -407,7 +410,7 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
         </Card>
       );
     }
-    if (sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
+    if (sec === 'plugins' || sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
     if (sec === 'shortcuts') {
       // 명령 팔레트의 목록과 **같은 표**(palette/commands.ts)를 그린다 — 표에 줄을 더하면 두 곳에
       //  동시에 나타난다.
@@ -501,6 +504,13 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
       return (
         <Card>
           <View style={{ paddingVertical: 10 }}>
+            <Text style={{ fontSize: v2.font.size.body, fontWeight: '500', color: C.text, marginBottom: 10 }}>{i18n.t('코드 편집기')}</Text>
+            <View style={{ flexDirection: 'row', alignSelf: 'flex-start' }}>
+              <Seg value={editorEngine} options={[{ v: 'cm6', label: i18n.t('새 편집기') }, { v: 'classic', label: i18n.t('이전 편집기') }]} onChange={(v) => setEditorEngine(v as EditorEngine)} />
+            </View>
+            <Text style={{ fontSize: v2.font.size.caption, lineHeight: 16, color: C.textDim, paddingTop: 8 }}>{i18n.t('이전 편집기는 문제가 있을 때만 쓰고, 다음 버전에서 없어져요.')}</Text>
+          </View>
+          <View style={{ paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.border }}>
             <Text style={{ fontSize: v2.font.size.body, fontWeight: '500', color: C.text, marginBottom: 10 }}>{i18n.t('터미널·에디터 배율')}</Text>
             {/* 5단계 프리셋 — 좁은 화면에서도 안 넘치게 라벨 아래 별도 줄 배치 */}
             <View style={{ flexDirection: 'row', alignSelf: 'flex-start' }}>

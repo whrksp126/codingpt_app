@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, Image, ScrollView, Platform } from 'react-native';
+import { View, Text, ScrollView, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { CaretUp, CaretDown } from '../../components/icons';
 
 import { v2 } from '../../theme/v2Tokens';
 import PressableScale from '../../components/ui/PressableScale';
 import Button from '../../components/ui/Button';
-import ChatMarkdown from '../chat/ChatMarkdown';
+import { ZoomImage, Diagram, MarkdownDoc, NotebookView, TableDoc, PdfDoc } from './DocViews';
 import { tx } from '../../text';
 import { FILE_PREVIEW_TEXT } from '../../text/filePreview';
 import * as PV from './previewKind';
@@ -21,8 +21,7 @@ const TX = tx(FILE_PREVIEW_TEXT);
 // 규율:
 //  · '원문 보기'는 **텍스트로 읽는 종류에만** 준다(canFallBackToText). 이미지·PDF 를 텍스트로
 //    열면 깨진 글자만 쏟아진다.
-//  · 못 그리는 것은 못 그린다고 말한다. 특히 **안드로이드 WebView 는 PDF 를 렌더하지 못한다** —
-//    빈 화면을 주는 대신 사실대로 알리고 PC 에서 열도록 안내한다(조용한 실패 금지).
+//  · 못 그리는 것은 못 그린다고 말한다(조용한 실패 금지).
 export type PreviewData = {
   kind: PV.PreviewKind;
   /** 텍스트로 읽는 종류(markdown·svg·table·json)의 내용. */
@@ -63,41 +62,20 @@ function Body({ path, name, data, onAsText }: {
     return (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14 }}>
         {/* 채팅과 같은 렌더러 — 같은 문서가 두 화면에서 다르게 보이면 안 된다. */}
-        <ChatMarkdown text={data.text || ''} />
+        <MarkdownDoc text={data.text || ''} />
       </ScrollView>
     );
   }
 
-  if (kind === 'svg') {
-    // SVG 는 WebView 로 그린다(RN Image 는 SVG 를 못 읽는다). 한글이 든 SVG 도 안전하도록
-    //  base64 가 아니라 HTML 안에 그대로 심는다.
-    return (
-      <WebView
-        style={{ flex: 1, backgroundColor: 'transparent' }}
-        originWhitelist={['*']}
-        source={{ html: `<!doctype html><meta charset="utf-8"><style>
-          html,body{margin:0;height:100%;display:flex;align-items:center;justify-content:center;background:transparent}
-          svg{max-width:100%;max-height:100%}</style>${data.text || ''}` }}
-      />
-    );
-  }
-
-  if (kind === 'image') {
-    return (
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 12 }}>
-        <Image
-          source={{ uri: PV.dataUri(path, data.base64 || '') }}
-          style={{ width: '100%', height: '100%' }}
-          resizeMode="contain"
-        />
-      </ScrollView>
-    );
-  }
+  if (kind === 'diagram') return <Diagram text={data.text || ''} full />;
+  if (kind === 'notebook') return <NotebookView text={data.text || ''} />;
+  // SVG 도 그림으로 싣는다(글자 속 스크립트가 돌지 않게). RN Image 는 SVG 를 못 읽어 WebView 로 그린다.
+  if (kind === 'svg') return <ZoomImage uri={'data:image/svg+xml;utf8,' + encodeURIComponent(data.text || '')} />;
+  if (kind === 'image') return <ZoomImage uri={PV.dataUri(path, data.base64 || '')} />;
 
   if (kind === 'pdf') {
-    // ★ 안드로이드 WebView 는 PDF 를 렌더하지 못한다(iOS WKWebView 는 된다). 빈 화면을 주는 대신
-    //   사실대로 말한다 — "왜 아무것도 안 뜨지"가 가장 나쁜 결과다.
-    if (Platform.OS !== 'ios') return <Note text={TX.notOnThisDevice} />;
+    // 안드로이드 WebView 는 PDF 를 렌더하지 못한다(iOS WKWebView 는 된다) → 앱에 든 pdf.js.
+    if (Platform.OS !== 'ios') return <PdfDoc base64={data.base64 || ''} />;
     return (
       <WebView
         style={{ flex: 1 }}
@@ -125,7 +103,7 @@ function Body({ path, name, data, onAsText }: {
   }
 
   if (kind === 'table') {
-    return <TableView text={data.text || ''} ext={PV.extOf(name)} />;
+    return <TableDoc text={data.text || ''} ext={PV.extOf(name)} />;
   }
 
   if (kind === 'json') {
@@ -148,36 +126,6 @@ function Note({ text, action }: { text: string; action?: { label: string; onPres
       <Text style={{ color: C.textDim, fontSize: 13, lineHeight: 20, textAlign: 'center' }}>{text}</Text>
       {action ? <Button label={action.label} variant="secondary" size="sm" onPress={action.onPress} /> : null}
     </View>
-  );
-}
-
-/** CSV/TSV → 표. 가로로도 스크롤한다(열이 많으면 잘려서 아무 의미가 없다). */
-function TableView({ text, ext }: { text: string; ext: string }) {
-  const C = v2.colors;
-  const { rows, truncated } = useMemo(() => PV.parseTable(text, ext), [text, ext]);
-  const cols = rows.reduce((m, r) => Math.max(m, r.length), 0);
-  const width = Math.max(cols * 132, 320);
-  return (
-    <ScrollView style={{ flex: 1 }} horizontal>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, width }}>
-        {rows.map((r, ri) => (
-          <View key={ri} style={{ flexDirection: 'row' }}>
-            {Array.from({ length: cols }).map((_, ci) => (
-              <View key={ci} style={{
-                flex: 1, minWidth: 120, paddingHorizontal: 8, paddingVertical: 6,
-                borderWidth: 0.5, borderColor: C.borderControl,
-                backgroundColor: ri === 0 ? C.elevated2 : 'transparent',
-              }}>
-                <Text numberOfLines={2} style={{ color: ri === 0 ? C.text : C.text2, fontSize: 11.5, fontWeight: ri === 0 ? '600' : '400' }}>
-                  {r[ci] ?? ''}
-                </Text>
-              </View>
-            ))}
-          </View>
-        ))}
-        {truncated ? <Text style={{ color: C.textDim, fontSize: 11.5, paddingTop: 10 }}>{TX.tableTruncated}</Text> : null}
-      </ScrollView>
-    </ScrollView>
   );
 }
 

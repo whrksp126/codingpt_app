@@ -5,6 +5,7 @@ import { Clipboard, Platform, TextInput, View } from 'react-native';
 import { clearNativeInput, emptyNativeInput, nativeInputDelta, type NativeInputState } from './nativeInputDelta';
 import { useDisplayScale } from '../../../utils/displayScaleSetting';
 import { useCodeFont, codeFontFamilyCss, codeFontFaceCss } from '../../../utils/fontSetting';
+import { useLookRev } from '../../../theme/pluginLook';
 import { useTermScheme } from '../../../utils/termSchemeSetting';
 import { termPalette, termMinContrast, TermPalette } from '../../../theme/terminalSchemes';
 import { useTheme } from '../../../contexts/ThemeContext';
@@ -1219,6 +1220,7 @@ const TerminalWebView = forwardRef<TerminalHandle, Props>(({ wsUrl, onReady, onC
   const dark = resolvedScheme !== 'light';
   // 터미널 컬러 스킴 — 변경은 remount 없이 __term_setTheme 주입으로 라이브 반영.
   const scheme = useTermScheme();
+  const lookRev = useLookRev();
   const schemeRef = useRef(scheme);
   schemeRef.current = scheme;
   // 코드·터미널 글꼴 — @font-face 는 선택된 폰트만 굽는다(D2Coding 등 대용량) → 변경 시 재마운트.
@@ -1242,7 +1244,7 @@ const TerminalWebView = forwardRef<TerminalHandle, Props>(({ wsUrl, onReady, onC
   useEffect(() => {
     webRef.current?.injectJavaScript(`window.__term_setTheme && window.__term_setTheme(${JSON.stringify(termPalette(scheme, dark))}, ${termMinContrast(dark)}); true;`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scheme, dark]);
+  }, [scheme, dark, lookRev]);
   // 하드웨어 키보드 조합표 — 단축키를 바꾸면 즉시 반영된다. **HTML 에 넣지 않는다**(넣으면
   //  단축키를 하나 고칠 때마다 터미널이 재마운트되어 접속이 끊긴다).
   const binds = useShortcuts();

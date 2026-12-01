@@ -55,12 +55,13 @@ const clampN = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, 
 const langFor = (path: string): string => {
   const ext = (path.split('.').pop() || '').toLowerCase();
   const map: Record<string, string> = {
-    js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'jsx', tsx: 'jsx',
-    ts: 'typescript', json: 'json', html: 'html', htm: 'html', vue: 'html', svelte: 'html',
-    css: 'css', scss: 'css', less: 'css', md: 'markdown', py: 'python',
+    js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'jsx', tsx: 'tsx',
+    ts: 'typescript', json: 'json', html: 'html', htm: 'html', vue: 'vue', svelte: 'html',
+    css: 'css', scss: 'scss', less: 'css', md: 'markdown', py: 'python',
     xml: 'xml', svg: 'xml', sh: 'shell', bash: 'shell', zsh: 'shell',
   };
-  return map[ext] || 'text';
+  // 나머지(rs·go·kt·yaml·toml…)는 확장자 그대로 — 새 편집기가 안다(옛 편집기는 글로 연다).
+  return map[ext] || (path.includes('.') ? ext : /^dockerfile/i.test(path.split('/').pop() || '') ? 'dockerfile' : 'text');
 };
 
 // ── diff 가상 문서(ui.ideDiff, 계약 §3) — 버퍼/그룹 open 목록에 'diff://<path>' 센티널 키로 편승 ──
@@ -1657,7 +1658,7 @@ function EgGroupView({ g, ctx }: { g: EgGroup; ctx: EgCtx }) {
                 //  종류(마크다운·SVG·표·JSON)에만 전환 버튼을 준다(FilePreview 가 판정).
                 <FilePreview
                   path={r}
-                  data={buf.preview}
+                  data={buf.preview.text != null ? { ...buf.preview, text: buf.content } : buf.preview}
                   onAsText={() => ctx.onTogglePreview(r)}
                 />
               ) : (

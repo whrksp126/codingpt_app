@@ -2,6 +2,8 @@ import React, { forwardRef, useImperativeHandle, useRef, useCallback, useEffect 
 import { Clipboard, Keyboard, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { CM_CSS, CM_JS, SHOW_HINT_JS, SHOW_HINT_CSS, HINT_LANG_JS, JSX_MODE_JS } from './codemirrorAssets';
+import { CM6_JS } from './cm6Bundle.generated';
+import { useEditorEngine } from '../../../utils/editorEngine';
 import type { EditorContext } from './keyContexts';
 import type { SpecialKeyName, KeyboardOS } from '../../keyboard/SpecialKeyPanel';
 import type { ModFlags } from '../../keyboard/modifierKeys';
@@ -111,7 +113,7 @@ interface CodeEditorWebViewProps {
 // CodeMirror 의 mode 옵션에 그대로 들어갈 JS 표현식 문자열을 반환(문자열 모드는 반드시 따옴표).
 const modeFor = (language: string) => {
   switch ((language || '').toLowerCase()) {
-    case 'html': case 'htm': return "'htmlmixed'";
+    case 'html': case 'htm': case 'vue': return "'htmlmixed'";
     case 'css': case 'scss': case 'less': return "'css'";
     case 'javascript': case 'js': case 'mjs': case 'cjs': return "'javascript'";
     case 'jsx': case 'tsx': return "'jsx'"; // React — jsx 모드(xml+javascript)
@@ -1114,6 +1116,28 @@ const buildHtml = (value: string, language: string, wrap: boolean, lineNumbers: 
 </html>`;
 };
 
+// 새 편집기(CodeMirror 6) HTML — 글·설정은 JSON 으로 넘긴다(</script> 로 깨지지 않게 < 를 바꿔 싣는다).
+const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+const buildHtml6 = (value: string, language: string, wrap: boolean, nums: boolean, fontSize: number, editorWidth: number, theme: string, readOnly: boolean) => {
+  const bg = theme === 'material-darker' ? '#0a0d14' : theme === 'default' ? '#F2F4F8' : '#1E1E1E';
+  const widthCss = editorWidth && editorWidth > 0 ? `.cm-editor { width:${editorWidth}px; } body { min-width:${editorWidth}px; }` : '';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <style>${codeFontFaceCss()}</style>
+  <style>html, body { margin:0; height:100%; background:${bg}; overflow:hidden; } #ed { height:100%; } .cm-editor { height:100%; font-size:${fontSize}px; outline:none !important; }
+  .cm-scroller { overflow:auto; overscroll-behavior:contain; line-height:1.45; } .cm-scroller, .cm-content, .cm-tooltip-autocomplete > ul { font-family:${editorFontFamilyCss()} !important; }
+  .cm-tooltip-autocomplete > ul > li { padding:5px 10px !important; } #err { color:#F44747; font:12px sans-serif; padding:8px; } ${widthCss}</style></head>
+  <body><div id="ed"></div><div id="err"></div>
+  <script>${CM6_JS}</script>
+  <script>
+    var post = function(o){ try { window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch(e){} };
+    try {
+      window.CptEditor6.start({ parent: document.getElementById('ed'), post: post, value: ${jsonForScript(value ?? '')}, language: ${jsonForScript(language || '')}, wrap: ${!!wrap}, lineNumbers: ${!!nums}, theme: ${jsonForScript(theme)}, bg: ${jsonForScript(bg)}, readOnly: ${!!readOnly} });
+      post({ type:'ready' });
+    } catch (e) { document.getElementById('err').textContent = '에디터 초기화 오류: ' + (e && e.message ? e.message : e); post({ type:'error', message: String(e && e.message ? e.message : e) }); }
+  </script></body></html>`;
+};
+
 const CodeEditorWebView = forwardRef<CodeEditorHandle, CodeEditorWebViewProps>(
   ({ value, language, wrap = true, lineNumbers = true, fontSize = 14, editorWidth = 0, theme = 'vscode-dark', readOnly = false, onChange, onReady, onBreakpointToggle, onSelectionChange, onHintToggle, onContextChange, onShortcut, onFindCount, onVmodConsume, onFocusChange, onInteract, onAppKey }, ref) => {
     const webRef = useRef<WebView>(null);
@@ -1134,8 +1158,11 @@ const CodeEditorWebView = forwardRef<CodeEditorHandle, CodeEditorWebViewProps>(
     const codeFont = useCodeFont();
     const htmlRef = useRef<string | null>(null);
     const htmlFontRef = useRef(codeFont);
-    if (htmlRef.current === null || htmlFontRef.current !== codeFont) {
-      htmlRef.current = buildHtml(value, language, wrap, lineNumbers, effFontSize, editorWidth, theme, readOnly);
+    const engine = useEditorEngine();
+    const engineRef = useRef(engine);
+    if (htmlRef.current === null || htmlFontRef.current !== codeFont || engineRef.current !== engine) {
+      engineRef.current = engine;
+      htmlRef.current = (engine === 'classic' ? buildHtml : buildHtml6)(value, language, wrap, lineNumbers, effFontSize, editorWidth, theme, readOnly);
       htmlFontRef.current = codeFont;
     }
 

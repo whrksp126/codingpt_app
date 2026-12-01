@@ -9,6 +9,8 @@
 //   락스텝이 되고 구버전 클라이언트 동기화가 깨진다. 'solarized' 저장값은 페이퍼로 이관.
 //   공통 규율: 커서=글자색(액센트 금지) · selectionInactiveBackground 필수 · 다크/라이트 한 쌍.
 
+import { lookTerm } from './pluginLook';
+
 export type TermScheme = 'auto' | 'ghostty' | 'one' | 'dracula';
 
 export const TERM_SCHEME_OPTIONS: { v: TermScheme; label: string }[] = [
@@ -126,7 +128,9 @@ export function termStylePalette(style: TermScheme | string, variant: 'dark' | '
 
 /** 현재 xterm 팔레트 — 선택된 스타일 계열의 현재 테마(다크/라이트) 변형. */
 export function termPalette(scheme: TermScheme | string, dark: boolean): TermPalette {
-  return termStylePalette(scheme, dark ? 'dark' : 'light');
+  const own = lookTerm(dark);   // 테마 플러그인(이 폰에서 고른 것)
+  const base = termStylePalette(scheme, dark ? 'dark' : 'light');
+  return own ? { ...base, ...own } : base;
 }
 
 /** 256색 확장 팔레트 리맵(인덱스 66) — claude 등 chalk 계열은 COLORTERM=truecolor 가 없던
