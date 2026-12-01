@@ -45,6 +45,7 @@ import HomeHost, { HomeTabBar } from '../workspace/home/HomeHost';
 import ChannelsHost from '../workspace/channels/ChannelsHost';
 import DispatchSheet from '../workspace/dispatch/DispatchSheet';
 import OrchSheet from '../workspace/orch/OrchSheet';
+import AutoHost from '../workspace/auto/AutoHost';
 import PcSettingsSheet from '../components/PcSettingsSheet';
 import { AppAlertHost } from '../components/AppAlert';
 import ApprovalHost from '../components/approval/ApprovalHost';
@@ -204,6 +205,7 @@ function ShellLayout() {
           <DispatchSheet />
           {/* 오케스트레이션 묶음 상세 — 셸 레벨 1회. 여는 쪽은 사이드바의 묶음·워커 행(orchUi). */}
           <OrchSheet />
+          <AutoHost />
           <PcSettingsSheet />
           {/* 원격 승인 카드(딥링크/알림 탭 진입) — 셸 레벨 1회. 화면 안 인라인 배너는 pane 쪽. */}
           <ApprovalHost />

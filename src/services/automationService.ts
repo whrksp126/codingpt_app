@@ -64,14 +64,15 @@ export interface AutoLogLine {
 
 // ── 타임아웃 표(§7.1 AUTO_RPC_OK — back 평문 allow-list 값) ────────────────
 export const AUTO_RPC_TIMEOUTS: Record<string, number> = {
-  'auto.list': 15000, 'auto.get': 15000, 'auto.validate': 15000, 'auto.create': 15000, 'auto.update': 15000, 'auto.remove': 15000,
-  'auto.pause': 15000, 'auto.resume': 15000, 'auto.pauseAll': 15000, 'auto.runNow': 15000, 'auto.log': 15000,
+  'auto.list': 15000, 'auto.get': 15000, 'auto.validate': 15000, 'auto.create': 20000, 'auto.update': 20000, 'auto.remove': 15000,
+  'auto.pause': 15000, 'auto.resume': 15000, 'auto.pauseAll': 15000, 'auto.runNow': 20000, 'auto.runs': 15000, 'auto.run': 15000, 'auto.stop': 20000,
+  'computer.status': 20000, 'computer.set': 15000, 'computer.stop': 15000, 'computer.resume': 15000, 'computer.permission': 15000, 'computer.apps': 30000,
   'dispatch.catalog': 30000, 'dispatch.plan': 15000, 'dispatch.get': 15000,
   'power.status': 15000, 'power.set': 15000, 'power.setup': 15000,
 };
 /** 읽기 — 전송 실패 시 1회 재시도가 허용된다. 변이는 절대 자동 재시도하지 않는다. */
 export const AUTO_READ_METHODS = new Set([
-  'auto.list', 'auto.get', 'auto.log', 'auto.validate', 'dispatch.catalog', 'dispatch.get', 'power.status',
+  'auto.list', 'auto.get', 'auto.runs', 'auto.run', 'computer.status', 'computer.apps', 'auto.validate', 'dispatch.catalog', 'dispatch.get', 'power.status',
 ]);
 
 /**
@@ -85,6 +86,7 @@ export function autoRpc<T = any>(method: string, params: Record<string, unknown>
 
 // ── caps(§0-3) — 러너 caps ∩ 서버 caps. 모름 = null(없음으로 단정하지 않는다) ──
 export const hostSupportsAuto = (host: number | null | undefined): boolean | null => hostHasCap(host, 'auto.v1');
+export const hostSupportsComputer = (host: number | null | undefined): boolean | null => hostHasCap(host, 'computer.v1');
 export const hostSupportsDispatch = (host: number | null | undefined): boolean | null => hostHasCap(host, 'dispatch.v1');
 export const hostSupportsPower = (host: number | null | undefined): boolean | null => hostHasCap(host, 'power.v1');
 

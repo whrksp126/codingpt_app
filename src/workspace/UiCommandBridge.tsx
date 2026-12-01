@@ -2,6 +2,7 @@
 //   PC/에이전트가 보낸 {type:'ui_command', uiId, cmd, params, executor} 를 받아 워크스페이스 셸을
 //   조작하고, executor=true 면 같은 소켓으로 {type:'ui_result'} 를 회신한다(SSE 폴백은 회신 불가 → 미처리).
 //   params.ws = 워크스페이스 cwd(localPath). 대상이 활성이 아니면 setActive 후 커밋을 기다려 조작한다.
+import { onAutosChanged, onComputerChanged } from './auto/autoApi';
 import { useEffect, useRef } from 'react';
 import { onTasksChanged } from './tasks/useTasks';
 import { onOrchChanged } from './orch/useOrch';
@@ -287,9 +288,14 @@ export default function UiCommandBridge() {
           return { ok: true };
         }
 
-        // 자동화 기능 제거(2026-11) — 구 데몬의 통지에는 ok 만 회신한다.
-        case 'automations.changed':
+        case 'automations.changed': {
+          onAutosChanged(p);
           return { ok: true };
+        }
+        case 'computer.changed': {
+          onComputerChanged(p);
+          return { ok: true };
+        }
         case 'dispatch.changed': {
           onDispatchChanged(p);
           return { ok: true };

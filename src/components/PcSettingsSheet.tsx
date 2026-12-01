@@ -10,7 +10,7 @@
 //  다른 에이전트 소유라 여기서 더는 참조하지 않는다.
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { v2 } from '../theme/v2Tokens';
 import { Sheet, Toggle, Button } from './ui';
 import { afterModalTransition, noteModalClosing } from './modalLayer';
@@ -18,6 +18,7 @@ import { collapseKeyAssist } from './keyboard/KeyAssist';
 import { TaskRpcError } from '../services/taskService';
 import { hostSupportsPower } from '../services/automationService';
 import powerService, { subscribePowerChanged, type PowerStatus } from '../services/powerService';
+import ComputerCard from '../workspace/auto/ComputerCard';
 import { tx } from '../text';
 import { AUTO_TEXT } from '../text/automations';
 import { TASKS_TEXT, taskErrorText } from '../text/tasks';
@@ -55,7 +56,7 @@ export default function PcSettingsSheet() {
   }, []);
   return (
     <Sheet visible={host != null} onClose={closePcSettings} title={TA.pcSettings}>
-      {host != null ? <PowerCard key={`${host}-${g}`} host={host} /> : null}
+      {host != null ? <ScrollView><PowerCard key={`${host}-${g}`} host={host} /><ComputerCard key={`c${host}-${g}`} host={host} /></ScrollView> : null}
     </Sheet>
   );
 }

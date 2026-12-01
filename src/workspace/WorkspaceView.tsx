@@ -7,6 +7,7 @@ import IdeBody from './IdeBody';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PressableScale from '../components/ui/PressableScale';
 import { IconButton, Button, EmptyState } from '../components/ui';
+import { openAuto } from './auto/autoApi';
 import { v2, tint } from '../theme/v2Tokens';
 import { useWorkspaceShell } from '../contexts/WorkspaceShellContext';
 import { useDrawer } from '../contexts/DrawerContext';
@@ -535,6 +536,7 @@ export default function WorkspaceView() {
     'tasks.open': () => openTasksDashboard(),
     'tasks.dashboard': () => openTasksDashboard(),
     // 자동화 번들(automation-design.md §5.9) — 장소 열기 / 한 줄 지시 시트.
+    'automations.open': () => { const h = Number(S.resolvedDeviceId()); if (h > 0) openAuto(h, null, { list: true }); },
     'dispatch.open': () => openDispatch(),
     'tasks.new': () => {
       const cur = SRef.current.activeWs();

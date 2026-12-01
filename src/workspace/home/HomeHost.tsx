@@ -31,6 +31,9 @@ import { openJump } from '../jump/jumpUi';
 import { visitedAt, loadVisits } from '../jump/visits';
 import { openPcSettings } from '../../components/PcSettingsSheet';
 import { noteModalClosing } from '../../components/modalLayer';
+import { AutoList } from '../auto/AutoHost';
+import { ComputerBanner } from '../auto/ComputerCard';
+import { loadAutos } from '../auto/autoApi';
 import HostScreen, { SheetRow } from './HostScreen';
 import AgentLogo from '../AgentLogo';
 import AgentGlyph from '../orch/AgentGlyph';
@@ -240,6 +243,7 @@ function FeedTab() {
   const needRows = [...asks.map((c) => ({ c })), ...needs.map((r) => ({ r }))] as { c?: typeof asks[number]; r?: TaskRow }[];
   return (
     <Scroll onRefresh={() => Promise.all([S.loadWorkspaces(), refreshAllTasks()])}>
+      <ComputerBanner devices={devices as any[]} />
       {needRows.length ? (
         <>
           <Head label={`${t('확인이 필요해요')} ${needRows.length}`} right={needRows.length > 3 ? t('모두 보기') : undefined} onRight={() => selectHomeTab('agents')} />
@@ -453,8 +457,17 @@ function AutomationsTab() {
     try { await api.runAutomation(a.channelId, a.id); showTasksToast(t('봇에게 맡겼어요')); openChannels(a.channelId); } catch (e: any) { showAppAlert({ title: t('실행하지 못했어요'), message: errText(e) }); }
   };
   const groups = st.channels.filter((c) => (st.automations[c.id] || []).length);
+  const S = useWorkspaceShell();
+  const pcs = (S.devices || []).filter((d: any) => Number(d.id) > 0 && d.online !== false);
+  const [pc, setPc] = useState<number | null>(null);
+  const host = pcs.some((d: any) => Number(d.id) === pc) ? Number(pc) : Number((pcs.find((d: any) => String(d.id) === String(S.resolvedDeviceId())) || pcs[0])?.id || 0);
+  const refresh = useCallback(() => Promise.all([load(), loadAutos(host)]), [load, host]);
   return (
-    <Scroll onRefresh={load}>
+    <Scroll onRefresh={refresh}>
+      {pcs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16, paddingTop: 14 }}>
+        {pcs.map((d: any) => <PressableRow key={String(d.id)} onPress={() => setPc(Number(d.id))} minHeight={34} style={{ paddingHorizontal: 12, justifyContent: 'center', borderWidth: 1, borderColor: C.borderControl, backgroundColor: Number(d.id) === host ? C.selected : 'transparent' }}><Text style={{ color: C.text, fontSize: 12.5 }}>{String(d.name || t('PC'))}</Text></PressableRow>)}
+      </View> : null}
+      {host ? <><Head label={t('예약 자동화')} /><AutoList host={host} /></> : null}
       {groups.map((c) => (
         <View key={c.id}>
           <Head label={c.name} />
@@ -469,7 +482,7 @@ function AutomationsTab() {
           ))}
         </View>
       ))}
-      {!groups.length ? <Empty icon={CalendarClock} title={t('자동화가 없어요')} body={t('봇 설정의 자동화에서 알림이 올 때나 정해진 시각에 할 일을 추가하세요.')} /> : null}
+      {!groups.length && !host ? <Empty icon={CalendarClock} title={t('자동화가 없어요')} body={t('봇 설정의 자동화에서 알림이 올 때나 정해진 시각에 할 일을 추가하세요.')} /> : null}
     </Scroll>
   );
 }

@@ -45,7 +45,7 @@ describe('autoRpc — 폴백 규칙(taskRpc 와 동일)', () => {
     const [url, opts] = mockApi.apiRequest.mock.calls[0];
     expect(url).toBe('/api/daemon/auto');
     expect(opts.body).toEqual({ method: 'auto.runNow', params: { opId: 'op-1', id: 'a_1' }, hostDeviceId: 5 });
-    expect(opts.timeoutMs).toBe(15000 + 5000);
+    expect(opts.timeoutMs).toBe(20000 + 5000);
   });
   test('변이 타임아웃 → throw, 평문 재전송 0회', async () => {
     mockE2ee.sealedRpc.mockRejectedValue(new FakeE2eeError('t', 504, 'TIMEOUT'));
@@ -79,8 +79,8 @@ describe('autoRpc — 폴백 규칙(taskRpc 와 동일)', () => {
   });
   test('타임아웃 표 = §7.1 AUTO_RPC_OK · PR 후속 2개는 TASK 표에', () => {
     expect(Object.keys(AUTO_RPC_TIMEOUTS).sort()).toEqual([
-      'auto.create', 'auto.get', 'auto.list', 'auto.log', 'auto.pause', 'auto.pauseAll', 'auto.remove', 'auto.resume', 'auto.runNow',
-      'auto.update', 'auto.validate', 'dispatch.catalog', 'dispatch.get', 'dispatch.plan', 'power.set', 'power.setup', 'power.status',
+      'auto.create', 'auto.get', 'auto.list', 'auto.pause', 'auto.pauseAll', 'auto.remove', 'auto.resume', 'auto.run', 'auto.runNow', 'auto.runs', 'auto.stop',
+      'auto.update', 'auto.validate', 'computer.apps', 'computer.permission', 'computer.resume', 'computer.set', 'computer.status', 'computer.stop', 'dispatch.catalog', 'dispatch.get', 'dispatch.plan', 'power.set', 'power.setup', 'power.status',
     ]);
     expect(AUTO_RPC_TIMEOUTS['power.event' as string]).toBeUndefined(); // 로컬 전용(§6.4)
     expect(TASK_RPC_TIMEOUTS['task.run.fix']).toBe(15000);

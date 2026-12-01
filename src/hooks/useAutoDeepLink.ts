@@ -9,6 +9,7 @@
 import { useEffect, useRef } from 'react';
 import { Linking } from 'react-native';
 import pushService, { parseAutoDeeplink, parseTasksDeeplink } from '../services/pushService';
+import { openAuto } from '../workspace/auto/autoApi';
 import { openTasksDashboard } from '../workspace/tasks/tasksUi';
 
 export type GoHost = (host: number) => void;
@@ -16,7 +17,11 @@ export type GoHost = (host: number) => void;
 /** 링크 하나 처리 — 소비했으면 true. */
 export function handleAutoLink(url: string | null | undefined, goHost?: GoHost): boolean {
   if (!url) return false;
-  if (parseAutoDeeplink(url)) return true; // 자동화 기능 제거(2026-11) — 옛 알림 링크는 조용히 소비
+  const a = parseAutoDeeplink(url);
+  if (a) {
+    if (a.host != null) { if (goHost) goHost(a.host); openAuto(Number(a.host), a.id || null, a.id ? {} : { list: true }); }
+    return true;
+  }
   const t = parseTasksDeeplink(url);
   if (t) {
     // 진행 현황은 고른 PC 의 것 — 먼저 그 PC 로(focus 없이 여는 openTasksDashboard 는 PC 를 모른다).
