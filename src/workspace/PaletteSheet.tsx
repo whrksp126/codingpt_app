@@ -17,7 +17,7 @@ import { Sheet, PressableRow, SectionHeader, EmptyState } from '../components/ui
 
 const TX = tx(PALETTE_TEXT);
 
-// 어디든 이동 — 홈의 검색·단축키가 여는 시트(2026-11-30, Orca worktree-jump 구조. PC palette.js 의 미러).
+// 어디든 이동 — 홈의 검색·단축키가 여는 시트(2026-11-30, 참고 앱 worktree-jump 구조. PC palette.js 의 미러).
 //
 // **창은 하나다**(사용자 확정). 접두어 `>` 로 두 모드가 갈린다:
 //  · 그냥 치면  → 모든 PC 의 탭·워크스페이스·대화·이슈·PC·봇 + 지금 워크스페이스의 파일 + 명령 + 새 작업

@@ -4,7 +4,7 @@
 // ── 공용 ──
 export const USER_FOLD_LINES = 8;
 export const USER_FOLD_CHARS = 600;
-/** 긴 내 말은 접는다(Orca: 8줄 또는 600자 초과). */
+/** 긴 내 말은 접는다(참고 앱: 8줄 또는 600자 초과). */
 export function userFolds(text) {
   const s = String(text || "");
   return s.length > USER_FOLD_CHARS || s.split("\n").length > USER_FOLD_LINES;

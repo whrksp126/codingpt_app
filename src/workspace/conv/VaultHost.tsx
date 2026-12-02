@@ -1,4 +1,4 @@
-// VaultHost — 세션 보관함(Orca Agent History). 이 PC 의 모든 대화(채팅·터미널·여러 에이전트)를 찾고 이어 간다.
+// VaultHost — 세션 보관함(참고 앱 Agent History). 이 PC 의 모든 대화(채팅·터미널·여러 에이전트)를 찾고 이어 간다.
 //  셸에 1회 마운트. 여는 쪽 = 워크스페이스 헤더 ⋯ · 채팅 ⋯ · 팔레트(convUi.openVault).
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Clipboard, Modal, SectionList, Text, View } from 'react-native';

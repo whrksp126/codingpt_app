@@ -1880,7 +1880,7 @@ function TreeRow({ n, depth, isOpen, isActive, isOpened, git, dropTarget, draggi
           {n.dir ? <CaretRight size={11} color={C.textDim} /> : null}
         </View>
         {n.dir ? <FolderTypeIcon open={isOpen} size={16} name={n.name} /> : <FileTypeIcon name={n.name} size={15} />}
-        {/* git 표시(PC·Orca 와 같다) — 이름에 상태 색, 오른쪽에 글자. 색은 상태 신호에만. 무시된 것은 흐리게 기울인다. */}
+        {/* git 표시(PC·참고 앱과 같다) — 이름에 상태 색, 오른쪽에 글자. 색은 상태 신호에만. 무시된 것은 흐리게 기울인다. */}
         <Text numberOfLines={1} style={{ flex: 1, color: git.letter ? gitColor(git.letter) : git.ignored ? C.textDim : isActive ? C.text : isOpened ? C.text2 : C.text3, fontSize: 13, fontStyle: git.ignored ? 'italic' : 'normal' }}>{n.name}</Text>
         {git.letter ? <Text style={{ width: 14, textAlign: 'center', color: gitColor(git.letter), fontSize: 10.5, fontWeight: '700' }}>{git.letter}</Text> : null}
         <Pressable hitSlop={6} onPress={onMenu} style={{ paddingHorizontal: 3, paddingVertical: 2 }}>

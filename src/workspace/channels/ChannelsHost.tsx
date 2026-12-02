@@ -1,5 +1,5 @@
-// ChannelsHost — "봇" 장소(2026-11-27 Orca Bots 구조 1:1, Orca mobile/src/bots·home 참조). 셸에 1회 마운트, channelStore.openChannels() 로 연다.
-//  · 목록: Orca MobileHomeBotRows — 얼굴(상태 배지)·이름·활동 줄·시각·결정 필요 수. 머리 [템플릿][+].
+// ChannelsHost — "봇" 장소(2026-11-27 참고 앱 Bots 구조 1:1, 참고 앱 mobile/src/bots·home 참조). 셸에 1회 마운트, channelStore.openChannels() 로 연다.
+//  · 목록: 참고 앱 MobileHomeBotRows — 얼굴(상태 배지)·이름·활동 줄·시각·결정 필요 수. 머리 [템플릿][+].
 //  · 방: 머리(뒤로·얼굴·이름/상태·[할 일 n]·[⋯]) + 홈 채팅(사람=말풍선, 봇=본문, 알림·예약·착수=아이콘 활동 줄) + 컴포저.
 //  · 패널 시트: [홈 n][자동화][연결] — 홈 = 봇 머리 + 결정 필요 카드 + 진행/대기/계획/끝난 일 + 할 일 상세(BotPanes).
 //  · 새 봇 시트: 얼굴 버튼 + 제목형 이름 + 목적 + 실행 위치 드롭다운 3줄 + [템플릿][만들기]. 템플릿은 갤러리 시트.

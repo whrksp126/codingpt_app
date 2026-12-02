@@ -343,7 +343,7 @@ export const TurnActions = memo(function TurnActions({ id, text, summary, onFork
   );
 });
 
-// ── 서브에이전트(Orca SubagentRun) — 점·이름·상태 한 줄, 누르면 한 일이 아래에 펼쳐진다 ──
+// ── 서브에이전트(참고 앱 SubagentRun) — 점·이름·상태 한 줄, 누르면 한 일이 아래에 펼쳐진다 ──
 export const AgentRun = memo(function AgentRun({ row, items: children, onOpen }: { row: ChatRowModel; items: ChatRowModel[]; onOpen: (rows: ChatRowModel[], idx: number | null) => void }) {
   useTheme();
   const C = v2.colors;
@@ -374,7 +374,7 @@ export const AgentRun = memo(function AgentRun({ row, items: children, onOpen }:
   );
 });
 
-// ── 턴이 바꾼 파일(Orca TurnDiffRollup) ──
+// ── 턴이 바꾼 파일(참고 앱 TurnDiffRollup) ──
 const TDIFF_LIMIT = 6;
 export const TurnDiff = memo(function TurnDiff({ diff, onOpenFile }: { diff: { files: { path: string; add: number; del: number }[]; add: number; del: number }; onOpenFile?: (p: string) => void }) {
   useTheme();
@@ -412,7 +412,7 @@ export const TurnDiff = memo(function TurnDiff({ diff, onOpenFile }: { diff: { f
   );
 });
 
-// ── 할 일 도크(Orca DockedTaskList) — 컴포저 바로 위, 접힌 한 줄 ──
+// ── 할 일 도크(참고 앱 DockedTaskList) — 컴포저 바로 위, 접힌 한 줄 ──
 export const TaskDock = memo(function TaskDock({ list }: { list: { tasks: { content: string; status: string }[]; done: number } }) {
   useTheme();
   const C = v2.colors;

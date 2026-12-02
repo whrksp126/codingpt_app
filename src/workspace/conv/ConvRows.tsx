@@ -393,7 +393,7 @@ export const ConvRow = memo(function ConvRow({ item, animate, offline, h, hit = 
     const row = own && att
       ? <ConvUserBubble body={att.body} files={att.files} media={h.media} q={q} />
       : <ChatRow row={item.row} onOpenFile={h.onOpenFile} media={h.media} />;
-    // 긴 내 말은 접는다(Orca: 8줄·600자 초과 → 176px 에서 자른다). 검색 중에는 펴 둔다.
+    // 긴 내 말은 접는다(참고 앱: 8줄·600자 초과 → 176px 에서 자른다). 검색 중에는 펴 둔다.
     const folds = !item.row.group && m.role === 'user' && m.kind === 'text' && !hit && userFolds(att ? att.body : item.text);
     const cut = !item.row.group && !!m.truncated && m.role === 'assistant' && !!h.onDetail;
     body = (

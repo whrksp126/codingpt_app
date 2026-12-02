@@ -8,10 +8,10 @@ import { collapseKeyAssist } from '../../components/keyboard/KeyAssist';
 export type HomeTab = 'feed' | 'bots' | 'agents' | 'usage' | 'automations';
 export const HOME_TAB_BAR_HEIGHT = 52;
 
-//  앱을 켜면 홈부터(Orca 모바일과 같다). 워크스페이스로 들어가면 닫힌다. 태블릿은 HomeHost 가 그리지 않는다.
+//  앱을 켜면 홈부터(참고 앱 모바일과 같다). 워크스페이스로 들어가면 닫힌다. 태블릿은 HomeHost 가 그리지 않는다.
 //  host = 호스트 화면(그 PC 의 워크스페이스 목록). 홈 위에 겹치고, 뒤로 가면 홈이다.
 let S: { open: boolean; tab: HomeTab; host: string | null } = { open: true, tab: 'feed', host: null };
-//  호스트 화면에서 워크스페이스로 들어갔으면, 뒤로는 그 호스트 화면으로(Orca: session → /h/[hostId]).
+//  호스트 화면에서 워크스페이스로 들어갔으면, 뒤로는 그 호스트 화면으로(참고 앱: session → /h/[hostId]).
 let backHost: string | null = null;
 const listeners = new Set<() => void>();
 function set(p: Partial<typeof S>) { S = { ...S, ...p }; listeners.forEach((fn) => { try { fn(); } catch (_) { /* noop */ } }); }

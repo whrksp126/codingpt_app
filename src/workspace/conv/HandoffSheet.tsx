@@ -1,4 +1,4 @@
-// HandoffSheet — 다른 에이전트로 이어가기(Orca agent-session-continuation). 원본 대화는 그대로다.
+// HandoffSheet — 다른 에이전트로 이어가기(참고 앱 agent-session-continuation). 원본 대화는 그대로다.
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { v2 } from '../../theme/v2Tokens';

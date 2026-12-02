@@ -1,4 +1,4 @@
-// 봇 마스코트(Orca mobile/assets/bot-mascots, MIT — LICENSE-orca.txt). 임시: 나중에 AI 생성 아바타로 교체(2026-11-27 사용자 결정).
+// 봇 마스코트(참고 앱 mobile/assets/bot-mascots, MIT — LICENSE-mascots.txt). 임시: 나중에 AI 생성 아바타로 교체(2026-11-27 사용자 결정).
 //  avatar = 마스코트 id 또는 https 이미지. 서버 기본값은 id 해시(channelService.defaultAvatar)와 같은 목록 순서.
 import type { ImageSourcePropType } from 'react-native';
 export const MASCOTS = ["A1", "B1", "D1", "E1", "F1", "G1", "H1", "H2", "I1", "J1", "K2", "L2", "M1", "N1", "O1", "P3", "Q1", "R3", "S2", "T1"] as const;

@@ -1,4 +1,4 @@
-// GitChanges — 폰 Git 화면의 변경 탭. 순서는 Orca 폰: 브랜치 줄 → 메모 → 충돌/진행 카드 → 충돌·변경·스테이지·이 브랜치 → 바닥 다음 행동 칸.
+// GitChanges — 폰 Git 화면의 변경 탭. 순서는 참고 앱 폰: 브랜치 줄 → 메모 → 충돌/진행 카드 → 충돌·변경·스테이지·이 브랜치 → 바닥 다음 행동 칸.
 import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, TextInput, View, Pressable } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';

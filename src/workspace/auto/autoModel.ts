@@ -116,7 +116,7 @@ export const draftReady = (d) => !!(d.name.trim() && d.prompt.trim() && d.repo &
 
 // ── Computer Use ──
 export const ACT_TEXT = { click: "누르기", performSecondaryAction: "동작", setValue: "값 넣기", typeText: "글자 입력", pressKey: "키", hotkey: "단축키", pasteText: "붙여넣기", scroll: "스크롤", drag: "끌기", getAppState: "화면 읽기", listWindows: "창 목록", listApps: "앱 목록" };
-/** 상태 → 요약 { title, desc, tone } (Orca ComputerUsePane 의 네 단계 + 꺼짐·멈춤). */
+/** 상태 → 요약 { title, desc, tone } (참고 앱 ComputerUsePane 의 네 단계 + 꺼짐·멈춤). */
 export function computerSummary(st) {
   if (!st) return { title: "확인하는 중", desc: "", tone: "skip" };
   if (!st.enabled) return { title: "꺼져 있어요", desc: "켜면 이 PC 터미널의 에이전트가 앱 창을 읽고 조작할 수 있어요.", tone: "skip" };

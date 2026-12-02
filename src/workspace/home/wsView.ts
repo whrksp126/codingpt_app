@@ -1,4 +1,4 @@
-// 워크스페이스 목록 보기 설정 — 판정만(순수). Orca WorkspaceOptions 의 정렬·필터·카드 모양을 우리 목록에 맞춘 것.
+// 워크스페이스 목록 보기 설정 — 판정만(순수). 참고 앱 WorkspaceOptions 의 정렬·필터·카드 모양을 우리 목록에 맞춘 것.
 // ⚠ PC(codingpt_pc/src/js/sidebar-view.js)에 같은 구현이 있고 대조 테스트(test/sidebar-view.mjs)가 비교한다.
 export type WsSort = 'manual' | 'activity' | 'recent' | 'name';
 export type WsView = { sort: WsSort; hideOffline: boolean; hideIdle: boolean; unreadOnly: boolean; compact: boolean };

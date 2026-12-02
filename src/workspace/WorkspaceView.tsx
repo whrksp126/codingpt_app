@@ -772,7 +772,7 @@ export default function WorkspaceView() {
     }
   }
 
-  // ── 헤더 ⋯ (Orca MobileSessionHeaderMoreMenu + 탭 시트) — 파일·변경·체크·보관함·포트 + 지금 탭 ──
+  // ── 헤더 ⋯ (참고 앱 MobileSessionHeaderMoreMenu + 탭 시트) — 파일·변경·체크·보관함·포트 + 지금 탭 ──
   const [notes, setNotes] = useState<NotesTarget | null>(null);
   setNotesRef.current = setNotes;
   const [dictate, setDictate] = useState<string | null>(null);
@@ -855,7 +855,7 @@ export default function WorkspaceView() {
             <View style={{ width: 1, height: 18, backgroundColor: C.border, marginHorizontal: 6 }} />
           </View>
         ) : null}
-        {/* 제목 + 요약 한 줄(Orca MobileSessionTitleBlock) — 어느 PC 의 무엇이 열려 있는지. */}
+        {/* 제목 + 요약 한 줄(참고 앱 MobileSessionTitleBlock) — 어느 PC 의 무엇이 열려 있는지. */}
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ color: C.text, fontSize: ws ? v2.font.size.body : v2.font.size.h2, fontWeight: '600', fontFamily: v2.font.sans }}>
             {ws ? S.wsDisplayName(ws) : i18n.t('워크스페이스')}

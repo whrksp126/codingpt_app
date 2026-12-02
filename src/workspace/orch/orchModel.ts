@@ -96,7 +96,7 @@ export function runTitle(run: { objective?: string } | null | undefined): string
   return line.length > 60 ? line.slice(0, 59) + '…' : line;
 }
 
-// ── 에이전트 행(Orca 방식, 2026-10-06 · PC orch-model.js 와 같은 규칙) ────────────────────────────
+// ── 에이전트 행(참고 앱 방식, 2026-10-06 · PC orch-model.js 와 같은 규칙) ────────────────────────────
 //  워크스페이스 아래에 "그 폴더에서 돌아가는 에이전트" 를 한 줄씩 그린다. 일을 시킨 에이전트가 부모 행, 맡은 워커가 자식 행.
 //  다른 브랜치(전용 작업 폴더)의 워커는 제 브랜치 줄 아래에 둔다(worktreeGroups).
 export type AgentGlyphKind = 'working' | 'waiting' | 'blocked' | 'failed' | 'interrupted' | 'done' | 'unverifiable' | 'idle';

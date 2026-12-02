@@ -1,4 +1,4 @@
-// GitDiff — 폰 diff 리뷰(한 파일씩). Orca 폰: 머리(뒤로·파일 칩·앞뒤) → 줄 → 바닥(스테이지·다음 파일 / 봤음·다음 파일).
+// GitDiff — 폰 diff 리뷰(한 파일씩). 참고 앱 폰: 머리(뒤로·파일 칩·앞뒤) → 줄 → 바닥(스테이지·다음 파일 / 봤음·다음 파일).
 //  줄을 누르면 메모, 길게 누르면 범위의 시작(끝 줄을 누르면 그 범위에 메모). 메모는 PC 와 같은 데몬 저장소다.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, Text, TextInput, View } from 'react-native';

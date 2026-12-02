@@ -1,4 +1,4 @@
-// 터미널 찾기 막대(묶음 H #26) — Orca TerminalSearch 의 구성(입력 · Aa · .* · 개수 · 이전/다음 · 닫기).
+// 터미널 찾기 막대(묶음 H #26) — 참고 앱 TerminalSearch 의 구성(입력 · Aa · .* · 개수 · 이전/다음 · 닫기).
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { CaretDown, CaretUp, X } from '../components/icons';

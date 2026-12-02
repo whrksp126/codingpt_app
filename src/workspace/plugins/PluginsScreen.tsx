@@ -73,7 +73,7 @@ export default function PluginsScreen({ host }: { host: number }) {
           </View>
         );
       })}
-      <Note s={t('목록은 공개 저장소 stablyai/orca-plugins 에서 그 PC 가 직접 받아요. 편집기·패널·문법·아이콘은 PC 화면에서 쓰이고, 테마는 이 폰에서도 고를 수 있어요.')} />
+      <Note s={t('목록은 공개 플러그인 저장소에서 그 PC 가 직접 받아요. 편집기·패널·문법·아이콘은 PC 화면에서 쓰이고, 테마는 이 폰에서도 고를 수 있어요.')} />
       <Button size="sm" variant="ghost" label={t('새로고침')} style={{ alignSelf: 'flex-start' }} onPress={() => { void load(true); }} />
     </View>
   );

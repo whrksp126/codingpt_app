@@ -450,7 +450,7 @@ export default function SidebarContent({ overlay = false }: { overlay?: boolean 
 
         {/* ── 봇(구 알림 채널, 2026-11-27) — PC 와 무관한 계정 단위 장소(외부 알림 + 담당 에이전트). */}
         <View style={{ height: 1, backgroundColor: C.border, marginHorizontal: 10, marginTop: 6, marginBottom: 4 }} />
-        {/* 봇 섹션(Orca SidebarBots) — 머리 [봇 · +], 봇마다 얼굴(상태 배지)·이름·활동 줄. 봇이 없으면 만들기 행 하나. */}
+        {/* 봇 섹션(참고 앱 SidebarBots) — 머리 [봇 · +], 봇마다 얼굴(상태 배지)·이름·활동 줄. 봇이 없으면 만들기 행 하나. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 10, paddingRight: 4, paddingTop: 6, paddingBottom: 2 }}>
           <Text style={{ flex: 1, color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>{i18n.t('봇')}</Text>
           {channelsUnread ? <CountBadge n={channelsUnread} /> : null}

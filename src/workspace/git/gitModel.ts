@@ -35,7 +35,7 @@ export function countsOf(st) {
 }
 
 /**
- * 폴더 트리 — 자식이 폴더 하나뿐인 폴더는 한 줄로 합친다(VS Code·Orca 와 같다).
+ * 폴더 트리 — 자식이 폴더 하나뿐인 폴더는 한 줄로 합친다(VS Code·참고 앱과 같다).
  *  → [{ type:'dir', key, name, depth, count, paths } | { type:'file', entry, depth }] (접힌 폴더의 아래는 뺀다)
  */
 export function buildTree(items, collapsed) {

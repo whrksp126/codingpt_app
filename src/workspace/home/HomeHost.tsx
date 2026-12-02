@@ -1,4 +1,4 @@
-// HomeHost — 폰 홈: 하단 탭바 [피드][봇][에이전트][사용량][자동화] (2026-11-30, Orca mobile/src/home/tabs 구조).
+// HomeHost — 폰 홈: 하단 탭바 [피드][봇][에이전트][사용량][자동화] (2026-11-30, 참고 앱 mobile/src/home/tabs 구조).
 //  · 워크스페이스 바로 위 형제로 1회 마운트. 작업 현황·이슈·봇 방은 그 위 형제라 자연히 덮는다.
 //  · 봇 탭 = ChannelsHost 목록(같은 화면) + 이 탭바. 방에 들어가면 탭바가 빠진다.
 //  · 태블릿은 도킹 사이드바가 이 역할이라 그리지 않는다. 색은 상태 신호(결정 필요=주황, 오류=빨강)만.
@@ -137,7 +137,7 @@ export default function HomeHost() {
   );
 }
 
-/** 떠 있는 추가 버튼(Orca MobileHomeFab 56px) — 연결된 PC 가 하나도 켜져 있지 않으면 흐리게 두고 이유를 말한다. */
+/** 떠 있는 추가 버튼(참고 앱 MobileHomeFab 56px) — 연결된 PC 가 하나도 켜져 있지 않으면 흐리게 두고 이유를 말한다. */
 function Fab({ label, onPress }: { label: string; onPress: () => void }) {
   const C = v2.colors;
   const S = useWorkspaceShell();
@@ -311,7 +311,7 @@ function FeedTab() {
     </Scroll>
   );
 }
-/** 연결된 PC 가 없을 때 — 세 단계 안내(Orca MobileHomeEmptyState). */
+/** 연결된 PC 가 없을 때 — 세 단계 안내(참고 앱 MobileHomeEmptyState). */
 function PairGuide() {
   const C = v2.colors;
   const steps: [string, string][] = [

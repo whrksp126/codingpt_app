@@ -1,4 +1,4 @@
-// 앱 아이콘 단일 정본 — lucide(Orca·PC 앱과 같은 글자체). 이름과 weight 는 기존 호출부 그대로 받는다.
+// 앱 아이콘 단일 정본 — lucide(참고 앱·PC 앱과 같은 글자체). 이름과 weight 는 기존 호출부 그대로 받는다.
 //  weight bold → 굵은 선, fill → 안이 빈 도형만 채운다(체크·느낌표가 든 도형은 채우면 속이 안 보여 선을 굵게).
 //  브랜드 로고는 lucide 에 없어 phosphor 를 그대로 쓴다.
 import React from 'react';

@@ -3,7 +3,7 @@
 /* eslint-disable */
 // ── 공용 (아래는 앱 workspace/browser/browserModel.ts 로 복사된다)
 
-/** 화면 크기 — Orca browser viewport presets. */
+/** 화면 크기 — 참고 앱 browser viewport presets. */
 export const VIEWPORTS = [
   { id: "", w: 0, h: 0, label: "" },
   { id: "mobile-s", w: 320, h: 568, label: "Mobile S — 320 × 568" },
@@ -42,7 +42,7 @@ export function inline(s, max = 300) { return String(s || "").replace(/[\x00-\x1
 export const NOTE_MAX = 20;
 export const NOTE_TEXT_MAX = 2000;
 /**
- * 주석 묶음 → 에이전트에게 줄 글(Orca browser-annotation-output 의 구성).
+ * 주석 묶음 → 에이전트에게 줄 글(참고 앱 browser-annotation-output 의 구성).
  *  notes = [{ intent:"change"|"question", comment, url, selector, text, src:{file,line}, image, rect }]
  *  L = 화면 언어의 낱말 { title, page, change, question, element, source, shot, untrusted }
  */

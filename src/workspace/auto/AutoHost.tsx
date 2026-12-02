@@ -1,4 +1,4 @@
-// AutoHost — 폰 자동화 시트(목록 → 상세 → 실행 / 편집). Orca mobile/src/automations 의 AutomationManager 흐름.
+// AutoHost — 폰 자동화 시트(목록 → 상세 → 실행 / 편집). 참고 앱 mobile/src/automations 의 AutomationManager 흐름.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { CalendarClock, ChevronRight, Pause, Pencil, Play, Square, Trash2 } from 'lucide-react-native';

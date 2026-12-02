@@ -1,4 +1,4 @@
-// HostScreen — 한 PC 의 워크스페이스 목록(2026-11-30, Orca mobile host-screen 구조).
+// HostScreen — 한 PC 의 워크스페이스 목록(2026-11-30, 참고 앱 mobile host-screen 구조).
 //  위: [‹][이름·상태][⋯] · 가운데: 워크스페이스(상태·이름·브랜치·에이전트 줄·작업) · 아래: [보기 설정][검색][+].
 //  워크스페이스를 누르면 그 워크스페이스 전체(터미널·파일·브라우저)가 열린다 — 우리 폰의 강점이라 그대로 둔다.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';

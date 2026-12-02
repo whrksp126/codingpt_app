@@ -1,4 +1,4 @@
-// BotPanes — 봇 화면의 조각들(2026-11-27 Orca Bots 구조 1:1, Orca mobile/src/bots 참조).
+// BotPanes — 봇 화면의 조각들(2026-11-27 참고 앱 Bots 구조 1:1, 참고 앱 mobile/src/bots 참조).
 //  · BotAvatar        : 마스코트 얼굴 + 상태 배지(working 고리·needs 주황·error 빨강)
 //  · BotHome          : 오른쪽 패널 "홈" — 봇 머리(얼굴·목적·실행 위치) + 결정 필요 카드 + 진행/대기/계획/끝난 일, 할 일 상세
 //  · AutomationsPane  : 자동화 목록(알림 착수·예약) + 편집 시트
