@@ -30,6 +30,7 @@ export default function ComputerCard({ host }: { host: number }) {
   const sum = computerSummary(s);
   const P = ({ n, v }: { n: string; v?: string }) => <View style={{ flexDirection: 'row' }}><Text style={{ flex: 1, color: C.text2, fontSize: 13 }}>{t(n)}</Text><Text style={{ color: v === 'granted' ? C.success : C.textDim, fontSize: 13 }}>{t(v === 'granted' ? '허용됨' : v === 'not-granted' ? '허용 안 됨' : '확인 중')}</Text></View>;
   const list = s?.apps || [];
+  const scope: 'all' | 'list' = s?.appScope === 'list' ? 'list' : 'all';
   return (
     <View style={{ gap: 10, marginTop: 18 }}>
       <Text style={{ color: C.text3, fontSize: v2.font.size.caption, fontWeight: '600' }}>Computer Use</Text>
@@ -42,9 +43,15 @@ export default function ComputerCard({ host }: { host: number }) {
         <P n="손쉬운 사용" v={s.permissions?.accessibility} /><P n="화면 기록" v={s.permissions?.screenshots} />
         <Text style={{ color: C.textDim, fontSize: 12 }}>{t('권한은 그 Mac 의 설정 > Computer Use 에서 허용해요.')}</Text>
         <Text style={{ color: C.text3, fontSize: 12, fontWeight: '600' }}>{t('예약 실행에서 쓸 앱')}</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(['all', 'list'] as const).map((k) => <Button key={k} size="sm" variant={scope === k ? 'primary' : 'secondary'} label={t(k === 'all' ? '모든 앱' : '고른 앱만')} onPress={() => { if (scope !== k) void set({ appScope: k }); }} />)}
+        </View>
+        <Text style={{ color: C.textDim, fontSize: 12 }}>{t(scope === 'all' ? '따로 고르지 않아도 모든 앱을 써요. 암호 앱·키체인·시스템 설정·터미널은 언제나 막혀요.' : '아래에 더한 앱만 써요.')}</Text>
+        {scope === 'list' ? <>
         {list.map((a) => <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: C.text, fontSize: 13.5 }}>{a.name}</Text><Button size="sm" label={t('빼기')} onPress={() => { void set({ apps: list.filter((x) => x.id !== a.id) }); }} /></View>)}
         <Button size="sm" label={t(pick ? '닫기' : '앱 추가')} onPress={() => { setPick(!pick); if (!apps) call('computer.apps', {}, host).then((r) => setApps(r.apps), (e) => Alert.alert(t('읽지 못했어요'), t(autoErr(e)))); }} />
         {pick ? (apps || []).filter((a) => !list.some((x) => x.id === a.id)).map((a) => <PressableRow key={a.id} onPress={() => { void set({ apps: [...list, a] }); }} style={{ minHeight: 42, justifyContent: 'center', paddingHorizontal: 8 }}><Text style={{ color: C.text, fontSize: 13.5 }}>{a.name}</Text></PressableRow>) : null}
+        </> : null}
         {s.log?.length ? <Text style={{ color: C.text3, fontSize: 12, fontWeight: '600' }}>{t('최근 조작')}</Text> : null}
         {(s.log || []).slice(0, 15).map((l, i) => <Text key={i} numberOfLines={1} style={{ color: C.textDim, fontSize: 12 }}>{whenText(l.at, Date.now(), i18n.getLang())} · {l.app} · {t((ACT_TEXT as any)[l.method] || l.method)}{l.ok ? '' : ` · ${l.code || t('실패')}`}</Text>)}
       </> : null}

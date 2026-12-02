@@ -14,7 +14,7 @@ export type Auto = {
 };
 export type HostAutos = { items: Auto[]; paused: boolean; tz: string; error: string | null; at: number };
 export type ComputerState = {
-  enabled: boolean; stopped: boolean; stoppedBy: string | null; apps: { id: string; name: string }[]; active: { app: string; at: number } | null;
+  enabled: boolean; stopped: boolean; stoppedBy: string | null; appScope?: 'all' | 'list'; apps: { id: string; name: string }[]; active: { app: string; at: number } | null;
   log: { at: number; app: string; method: string; ok: boolean; code?: string }[]; permissions: { accessibility: string; screenshots: string } | null;
 };
 

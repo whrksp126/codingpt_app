@@ -187,7 +187,7 @@ function Editor({ host, a, onDone }: { host: number; a: Auto | null; onDone: (x:
           : <CheckRow label={t('세션이 살아 있으면 이어서')} on={d.reuse} onPress={() => up({ reuse: !d.reuse })} />}
         <Pick label="놓친 실행을 따라잡는 시간" value={d.graceMin} items={GRACE.map(([v, n]: any) => [v, t(n)])} onChange={(graceMin) => up({ graceMin })} />
         <Field label="먼저 돌릴 검사 명령(실패하면 건너뜀)" value={d.precheck} onChangeText={(precheck) => up({ precheck })} multiline autoCapitalize="none" autoCorrect={false} style={{ fontFamily: v2.font.mono }} />
-        {hostSupportsComputer(host) !== false ? <CheckRow label={t('이 자동화에서 Computer Use 허용(예약 실행에서 쓸 앱만)')} on={d.computer} onPress={() => up({ computer: !d.computer })} /> : null}
+        {hostSupportsComputer(host) !== false ? <CheckRow label={t('이 자동화에서 Computer Use 허용')} on={d.computer} onPress={() => up({ computer: !d.computer })} /> : null}
       </> : null}
       {err ? <Text style={{ color: C.error, fontSize: 12.5 }}>{err}</Text> : null}
       <Button variant="primary" label={t(a ? '저장' : '만들기')} busy={busy} disabled={busy || !draftReady(d)} onPress={() => { void save(); }} />
