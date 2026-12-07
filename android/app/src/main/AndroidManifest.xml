@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" /><!-- 읽어 주기: 온라인일 때만 네트워크 신경망 목소리 -->
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /><!-- FCM 알림(Android 13+) -->
   <uses-permission android:name="android.permission.RECORD_AUDIO" /><!-- 음성입력(STT) -->

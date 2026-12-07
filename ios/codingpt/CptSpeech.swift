@@ -66,12 +66,37 @@ class CptSpeech: RCTEventEmitter {
         try? AVAudioSession.sharedInstance().setActive(true)
       }
       let u = AVSpeechUtterance(string: text)
-      u.voice = AVSpeechSynthesisVoice(language: (lang?.isEmpty == false ? lang! : "ko-KR"))
+      u.voice = CptSpeech.bestVoice(lang?.isEmpty == false ? lang! : "ko-KR")
+      u.rate = AVSpeechUtteranceDefaultSpeechRate
+      u.pitchMultiplier = 1.0
+      u.postUtteranceDelay = 0
       self.ttsId = id
       self.ttsUtterance = u
       self.synth.speak(u)
       resolve(true)
     }
+  }
+
+  /// 그 언어의 가장 좋은 목소리 — AVSpeechSynthesisVoice(language:) 는 늘 저품질 compact 를 준다.
+  /// 순서: 품질(premium > enhanced > default) → 언어·지역 정확 일치 → 노벨티(장난감 목소리) 제외.
+  /// 사용자가 설정 > 손쉬운 사용 > 읽기 및 말하기 에서 받은 고급 음성이 있으면 그것을 쓴다.
+  static func bestVoice(_ lang: String) -> AVSpeechSynthesisVoice? {
+    let want = lang.replacingOccurrences(of: "_", with: "-")
+    let base = String(want.prefix(2)).lowercased()
+    let all = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.lowercased().hasPrefix(base) }
+    func novelty(_ v: AVSpeechSynthesisVoice) -> Bool {
+      if #available(iOS 17.0, *) { return v.voiceTraits.contains(.isNoveltyVoice) }
+      return false
+    }
+    func score(_ v: AVSpeechSynthesisVoice) -> Int {
+      var s = 0
+      switch v.quality { case .premium: s += 300; case .enhanced: s += 200; default: s += 100 }
+      if v.language.caseInsensitiveCompare(want) == .orderedSame { s += 20 }
+      if novelty(v) { s -= 1000 }
+      if v.identifier.contains("eloquence") { s -= 500 }   // 기계음 Eloquence 계열
+      return s
+    }
+    return all.max(by: { score($0) < score($1) }) ?? AVSpeechSynthesisVoice(language: want)
   }
 
   @objc(stopSpeaking:rejecter:)

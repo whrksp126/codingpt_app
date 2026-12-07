@@ -54,7 +54,11 @@ class CptSpeechModule(reactContext: ReactApplicationContext) :
 
   private fun ttsSpeakNow(id: String, text: String, lang: String) {
     val t = tts ?: return
-    try { t.language = Locale.forLanguageTag(lang) } catch (_: Exception) {}
+    val loc = Locale.forLanguageTag(lang)
+    try { t.language = loc } catch (_: Exception) {}
+    // 기본 목소리 대신 그 언어의 최고 품질 목소리(신경망 = QUALITY_VERY_HIGH)를 고른다.
+    try { bestVoice(t, loc)?.let { t.voice = it } } catch (_: Exception) {}
+    t.setSpeechRate(1.0f); t.setPitch(1.0f)
     // 엔진 입력 한도(getMaxSpeechInputLength, 보통 4000자)를 넘으면 조각내어 큐에 넣는다. 마지막 조각 id 만 원래 id.
     val max = try { TextToSpeech.getMaxSpeechInputLength() - 1 } catch (_: Exception) { 3999 }
     val parts = ArrayList<String>()
@@ -70,6 +74,32 @@ class CptSpeechModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  // 품질 → 지역 일치 → 오프라인 우선(같은 품질이면 끊김 없는 로컬) → 지연 낮은 순. 설치 안 된 목소리는 제외.
+  private fun bestVoice(t: TextToSpeech, loc: Locale): android.speech.tts.Voice? {
+    val vs = t.voices ?: return null
+    return vs.filter { v ->
+      v.locale.language == loc.language &&
+        !v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) &&
+        !(v.isNetworkConnectionRequired && !online())
+    }.maxByOrNull { v ->
+      v.quality * 100 +
+        (if (v.locale.country == loc.country) 20 else 0) +
+        (if (!v.isNetworkConnectionRequired) 5 else 0) -
+        v.latency
+    }
+  }
+
+  private fun online(): Boolean = try {
+    val cm = reactApplicationContext.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+    caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+  } catch (_: Exception) { false }
+
+  // 구글 음성 엔진(신경망 목소리)이 있으면 그것, 없으면 기기 기본 엔진(삼성 등).
+  private fun preferredEngine(): String? = try {
+    reactApplicationContext.packageManager.getPackageInfo("com.google.android.tts", 0); "com.google.android.tts"
+  } catch (_: Exception) { null }
+
   @ReactMethod
   fun speak(id: String, text: String, lang: String?, promise: Promise) {
     val l = if (lang.isNullOrBlank()) "ko-KR" else lang
@@ -77,7 +107,7 @@ class CptSpeechModule(reactContext: ReactApplicationContext) :
     if (t != null && ttsReady) { ttsSpeakNow(id, text, l); promise.resolve(true); return }
     ttsPending = Triple(id, text, l)
     if (t == null) {
-      tts = TextToSpeech(reactApplicationContext) { status ->
+      tts = TextToSpeech(reactApplicationContext, { status ->
         ttsReady = status == TextToSpeech.SUCCESS
         val p = ttsPending; ttsPending = null
         if (!ttsReady) { if (p != null) ttsEnd(p.first, false); return@TextToSpeech }
@@ -88,7 +118,7 @@ class CptSpeechModule(reactContext: ReactApplicationContext) :
           override fun onStop(utteranceId: String?, interrupted: Boolean) { if (utteranceId != null && !utteranceId.contains('#')) ttsEnd(utteranceId, false) }
         })
         if (p != null) ttsSpeakNow(p.first, p.second, p.third)
-      }
+      }, preferredEngine())
     }
     promise.resolve(true)
   }
