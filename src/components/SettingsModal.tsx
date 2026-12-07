@@ -19,7 +19,7 @@ import { api } from '../utils/api';
 import { useDictationAllowed, setDictationAllowed, ensureDictationConsent } from '../utils/dictationConsent';
 import { useKeyAssistEnabled, setKeyAssistEnabled } from '../utils/keyAssistEnabledSetting';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check, Trash } from './icons';
+import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check, Trash, Plugs, Robot, ListBullets, Lightning, SealCheck, Link as LinkIc } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { useResponsive } from '../hooks/useResponsive';
@@ -63,25 +63,27 @@ export function requestSettingsSection(s: string) { pendingSection = s as Sectio
 //   모바일 연결 QR)은 PC 에만 있다 — 플랫폼이 실제로 갖지 않은 설정을 빈 화면으로 만들지 않는다.
 //  ⚠ 아이콘은 항목마다 다른 것을 쓴다(같은 그림 = 다른 뜻이면 목록에서 눈이 미끄러진다).
 const NAV: { key: Section; label: string; group: string; keywords: string; icon: (c: string) => React.ReactNode }[] = [
-  { key: 'agents', label: '에이전트', group: '에이전트', keywords: 'AI CLI 설치 연결 Claude Codex Gemini Copilot Cursor', icon: (c) => <TerminalWindow size={18} color={c} /> },
+  //  ★ 2026-12-07 PC 0.1.444 재정리(일반 → 에이전트 → 계정 및 기기 → PC → 정보)에 맞췄다 — 예전 순서(에이전트 먼저,
+  //   `화면` 그룹)가 남아 있어서 폰 설정만 옛 버전처럼 보였다. 아이콘도 PC 처럼 항목마다 다르게.
+  { key: 'appearance', label: '모양', group: '일반', keywords: '테마 다크 라이트 글꼴 폰트 터미널 스타일 언어 language locale 다국어 영어 english 日本語 中文 화면 편집', icon: (c) => <Palette size={18} color={c} /> },
+  { key: 'display', label: '화면 표시', group: '일반', keywords: '배율 글자 크기 터미널 에디터 확대 축소 scale', icon: (c) => <TextAa size={18} color={c} /> },
+  { key: 'notifications', label: '알림', group: '일반', keywords: '완료 승인 요청 무음', icon: (c) => <Bell size={18} color={c} /> },
+  { key: 'shortcuts', label: '단축키', group: '일반', keywords: '키보드 keyboard shortcut 키 조합 팔레트 command palette 재바인딩', icon: (c) => <Keyboard size={18} color={c} /> },
+  { key: 'keyassist', label: '보조 키보드', group: '일반', keywords: '받아쓰기 음성 마이크 dictation 특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
+  { key: 'plugins', label: '플러그인', group: '일반', keywords: 'plugin 테마 theme 문법 syntax 아이콘 편집기 확장 extension', icon: (c) => <Plugs size={18} color={c} /> },
+  { key: 'agents', label: '에이전트', group: '에이전트', keywords: 'AI CLI 설치 연결 Claude Codex Gemini Copilot Cursor OpenCode', icon: (c) => <Robot size={18} color={c} /> },
   { key: 'accounts', label: 'AI 계정', group: '에이전트', keywords: '로그인 전환 account switch 구독 회사 개인', icon: (c) => <UserIc size={18} color={c} /> },
-  { key: 'usage', label: '사용 통계', group: '에이전트', keywords: '토큰 비용 token usage cost 모델 한도', icon: (c) => <Info size={18} color={c} /> },
-  { key: 'appearance', label: '모양', group: '화면', keywords: '테마 다크 라이트 글꼴 폰트 터미널 스타일 언어 language locale 다국어 영어 english 日本語 中文 화면 편집', icon: (c) => <Palette size={18} color={c} /> },
-  { key: 'skills', label: '스킬', group: '에이전트', keywords: 'skill SKILL.md 스킬 에이전트 안내', icon: (c) => <Info size={18} color={c} /> },
-  { key: 'plugins', label: '플러그인', group: '화면', keywords: 'plugin 테마 theme 문법 아이콘 편집기 확장 extension', icon: (c) => <Palette size={18} color={c} /> },
-  { key: 'shortcuts', label: '단축키', group: '화면', keywords: '키보드 keyboard shortcut 키 조합 팔레트 command palette 재바인딩', icon: (c) => <Keyboard size={18} color={c} /> },
-  { key: 'keyassist', label: '보조 키보드', group: '화면', keywords: '받아쓰기 음성 마이크 특수키 패널 보조키바 Esc Tab Ctrl 배치 크기 windows mac', icon: (c) => <CommandIc size={18} color={c} /> },
-  { key: 'display', label: '화면 표시', group: '화면', keywords: '배율 글자 크기 터미널 에디터 확대 축소 scale', icon: (c) => <TextAa size={18} color={c} /> },
-  { key: 'notifications', label: '알림', group: '화면', keywords: '완료 승인 요청 무음', icon: (c) => <Bell size={18} color={c} /> },
-  { key: 'account', label: '계정', group: '계정 및 기기', keywords: '프로필 닉네임 로그인 암호화 기기 로그아웃 탈퇴', icon: (c) => <UserIc size={18} color={c} /> },
+  { key: 'skills', label: '스킬', group: '에이전트', keywords: 'skill SKILL.md 스킬 에이전트 안내', icon: (c) => <ListBullets size={18} color={c} /> },
+  { key: 'usage', label: '사용 통계', group: '에이전트', keywords: '토큰 비용 token usage cost 모델 한도', icon: (c) => <Lightning size={18} color={c} /> },
+  { key: 'account', label: '계정', group: '계정 및 기기', keywords: '프로필 닉네임 로그인 암호화 기기 로그아웃 탈퇴', icon: (c) => <SealCheck size={18} color={c} /> },
   { key: 'remote', label: '연결', group: '계정 및 기기', keywords: 'PC LAN Wi-Fi 직접 연결 서버', icon: (c) => <WifiHigh size={18} color={c} /> },
-  { key: 'shares', label: '공유한 파일', group: '계정 및 기기', keywords: '링크 공유 아티팩트 artifact share HTML Markdown 거두기', icon: (c) => <Info size={18} color={c} /> },
+  { key: 'shares', label: '공유한 파일', group: '계정 및 기기', keywords: '링크 공유 아티팩트 artifact share HTML Markdown 거두기', icon: (c) => <LinkIc size={18} color={c} /> },
   { key: 'ssh', label: 'SSH 호스트', group: 'PC', keywords: 'ssh 원격 서버 remote headless 헤드리스 리눅스 linux', icon: (c) => <TerminalWindow size={18} color={c} /> },
-  { key: 'cleanup', label: '정리·디스크', group: 'PC', keywords: '용량 worktree 작업 폴더 지우기 디스크 disk cleanup', icon: (c) => <Trash size={18} color={c} /> },
-  { key: 'resources', label: '터미널 자원', group: 'PC', keywords: '메모리 memory CPU 프로세스', icon: (c) => <Desktop size={18} color={c} /> },
+  { key: 'resources', label: '터미널 자원', group: 'PC', keywords: '메모리 memory CPU 프로세스 세션', icon: (c) => <Desktop size={18} color={c} /> },
+  { key: 'cleanup', label: '정리·디스크', group: 'PC', keywords: '용량 worktree 작업 폴더 지우기 디스크 disk cleanup space', icon: (c) => <Trash size={18} color={c} /> },
   //  실험실은 앱에서 뺐다(2026-10-02) — App Store 심사 2.2(Beta Testing)가 "베타 기능" 표기·토글을 이유로 0.4.7 을 거절했다.
   //   베타/실험 표기는 스토어 빌드에 두지 않는다(PC 설정에는 남아 있다).
-  { key: 'about', label: '앱 정보', group: '앱', keywords: '버전 업데이트', icon: (c) => <Info size={18} color={c} /> },
+  { key: 'about', label: '앱 정보·업데이트', group: '정보', keywords: '버전 업데이트', icon: (c) => <Info size={18} color={c} /> },
 ];
 
 // (기기 표기 헬퍼 osLabel/fmtRecent 는 `기기` 섹션과 함께 E2eeSettingsCard.tsx 로 이동했다 —

@@ -1595,6 +1595,8 @@ const CATALOG: Record<string, string> = {
   "화": "mar",
   "목": "jeu",
   "토": "sam",
-  "메시지를 대기열에 추가하세요…": "Ajoutez un message à la file…"
+  "메시지를 대기열에 추가하세요…": "Ajoutez un message à la file…",
+  "일반": "Général",
+  "앱 정보·업데이트": "À propos et mises à jour"
 };
 export default CATALOG;

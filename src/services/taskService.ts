@@ -331,8 +331,14 @@ export function hostSupportsTasks(host: number | null | undefined): boolean | nu
 /** 서버 능력 목록(GET /status serverCaps) — null = 모름(구 back). 자동화 번들 게이팅이 쓴다. */
 export function getServerCaps(): string[] | null { return serverCaps; }
 /** 그 호스트가 cap 을 광고하는가 ∩ 서버가 그 cap 을 켰는가 — true/false/null(모름). */
+//  ★ 서버가 **선언할 수 있는** 능력만 교차한다(back config/caps.js computeServerCaps 의 전체 목록).
+//   manage/notes/plugin/ssh/start/outside/git/agentctl 등은 데몬 전용 능력이라 서버 목록에 영원히 없다 —
+//   그걸 교차하면 최신 PC 에서도 "그 PC 의 CodingPT 앱을 업데이트하면…" 이 떴다(2026-12-07 진범).
+//   그 RPC 들은 서버의 task 라우트(TASK_RPC_OK)로 중계되므로 서버 항은 task.v1 이다.
+const SERVER_DECLARABLE = new Set(['caps.v1', 'approval.v1', 'transcript.v1', 'agentstate.v1', 'task.v1', 'auto.v1', 'computer.v1', 'dispatch.v1', 'power.v1', 'conv.v1', 'orch.v1', 'launchargs.v1', 'e2ee.keys.v1', 'e2ee.rpc.v1', 'e2ee.hint.v1', 'e2ee.stream.v1', 'lan.v1']);
 export function hostHasCap(host: number | null | undefined, cap: string): boolean | null {
-  if (serverCaps && !serverCaps.includes(cap)) return false;
+  const serverCap = SERVER_DECLARABLE.has(cap) ? cap : 'task.v1';
+  if (serverCaps && !serverCaps.includes(serverCap)) return false;
   const c = hostCaps(host);
   return c ? c.includes(cap) : null;
 }

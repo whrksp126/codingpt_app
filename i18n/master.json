@@ -16367,5 +16367,21 @@
     "es": "Cambios",
     "de": "Änderungen",
     "fr": "Modifications"
+  },
+  "일반": {
+    "en": "General",
+    "ja": "一般",
+    "zh-CN": "通用",
+    "es": "General",
+    "de": "Allgemein",
+    "fr": "Général"
+  },
+  "앱 정보·업데이트": {
+    "en": "About & updates",
+    "ja": "アプリ情報・アップデート",
+    "zh-CN": "应用信息与更新",
+    "es": "Información y actualizaciones",
+    "de": "Info & Updates",
+    "fr": "À propos et mises à jour"
   }
 }
