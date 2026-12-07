@@ -74,6 +74,15 @@ export default function IssuesHost() {
   const host = Number(S.resolvedDeviceId()) || 0;
   const bucket = useIssueBucket(host || null);
   const wss = useMemo(() => (host ? S.workspacesForDevice(String(host)) : []).filter((w: any) => w.localPath), [S, host]);
+  /** 시작한 일(또는 이미 진행 중인 일)로 간다 — 작업이면 현황판, 채팅이면 대화 탭, 터미널이면 그 터미널. */
+  const goStarted = (st: { taskId: string | null; tid: number | null; threadId?: string | null; cwd: string }) => {
+    setSel(null);
+    if (st.taskId) { openTasksDashboard({ taskId: st.taskId, host }); return; }
+    const w = (wss as any[]).find((y) => y.localPath === st.cwd);
+    // 채팅으로 시작(기본) — 그 워크스페이스의 대화 탭으로 연다.
+    if (w && st.threadId) { closeIssues(); const Sh: any = SRef.current; if (Sh.activeWsId !== w.id) Sh.setActive(w.id); Sh.openChatThread?.(w.id, st.threadId, ''); return; }
+    if (w && st.tid != null) { closeIssues(); void openTaskTerminal(() => SRef.current, w.id, st.tid, false); }
+  };
   //  고르는 목록 = 그 PC 의 프로젝트 폴더마다 한 줄. VM 자리 폴더(~/.codingpt/vm/<os>/ws/…)·작업 폴더는 뺀다 —
   //  레코드를 그대로 늘어놓으면 같은 이름("codingpt")이 OS 수만큼 더 나온다(issuesAutosave.ts workspaceOptions 머리말).
   //  keep = 그 이슈에 이미 적힌 폴더(목록에 없어도 남긴다).
@@ -213,7 +222,8 @@ export default function IssuesHost() {
               <Text style={{ color: C.text2, fontSize: v2.font.size.small, fontWeight: '600' }}>{t(ST_TEXT[g.status])}</Text>
               <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{g.items.length}</Text>
             </View>
-            {g.items.map((x) => <IssueRow key={x.id} x={x} ws={wsName(x.cwd)} onPress={() => setSel({ id: x.id })} onLongPress={() => onCardLong(x)} />)}
+            {g.items.map((x) => <IssueRow key={x.id} x={x} ws={wsName(x.cwd)} onPress={() => setSel({ id: x.id })} onLongPress={() => onCardLong(x)}
+              onResume={x.link ? () => goStarted({ taskId: x.link?.taskId || null, tid: x.link?.tid ?? null, threadId: (x.link as any)?.threadId || null, cwd: x.link?.cwd || x.cwd || '' }) : undefined} />)}
           </View>
         ))}
       </ScrollView>
@@ -291,14 +301,7 @@ export default function IssuesHost() {
       {sel ? (
         <IssueDetail key={sel.id || 'new'} host={host} issue={selIssue} issues={all} wsOpts={wsOpts} defaultCwd={cwd || wsOpts('')[0]?.cwd || ''}
           ghCwds={ghCwds} onClose={() => setSel(null)} onPick={setPick} say={say}
-          onStarted={(st) => {
-            setSel(null);
-            if (st.taskId) { openTasksDashboard({ taskId: st.taskId, host }); return; }
-            const w = (wss as any[]).find((y) => y.localPath === st.cwd);
-            // 채팅으로 시작(기본) — 그 워크스페이스의 대화 탭으로 연다.
-            if (w && st.threadId) { closeIssues(); const Sh: any = SRef.current; if (Sh.activeWsId !== w.id) Sh.setActive(w.id); Sh.openChatThread?.(w.id, st.threadId, ''); return; }
-            if (w && st.tid != null) { closeIssues(); void openTaskTerminal(() => SRef.current, w.id, st.tid, false); }
-          }} />
+          onStarted={goStarted} />
       ) : null}
       <Sheet visible={!!pick} onClose={() => setPick(null)} title={pick?.title} paddingHorizontal={8}>
         <ScrollView style={{ maxHeight: 420 }}>
@@ -353,7 +356,7 @@ function Cell({ w, children, mono, dim }: { w: number; children: React.ReactNode
   const C = v2.colors;
   return <Text numberOfLines={1} style={{ width: w, paddingHorizontal: 10, color: dim ? C.text3 : C.text, fontSize: v2.font.size.caption, fontFamily: mono ? v2.font.mono : v2.font.sans }}>{children}</Text>;
 }
-function IssueRow({ x, ws, onPress, onLongPress }: { x: Issue; ws: string; onPress: () => void; onLongPress: () => void }) {
+function IssueRow({ x, ws, onPress, onLongPress, onResume }: { x: Issue; ws: string; onPress: () => void; onLongPress: () => void; onResume?: () => void }) {
   const C = v2.colors;
   return (
     <PressableRow onPress={onPress} onLongPress={onLongPress} delayLongPress={280} style={{ paddingHorizontal: 14, paddingVertical: 9, gap: 4, justifyContent: 'center' }}>
@@ -361,7 +364,12 @@ function IssueRow({ x, ws, onPress, onLongPress }: { x: Issue; ws: string; onPre
         <StatusMark status={x.status} />
         <Text style={{ color: C.textDim, fontSize: 10.5, fontFamily: v2.font.mono }}>{x.key}</Text>
         <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: x.title ? C.text : C.text3, fontSize: v2.font.size.body }}>{titleOf(x)}</Text>
-        {x.link ? <AgentLogo brand={x.link.agent || 'claude'} size={13} /> : null}
+        {x.link && onResume ? (
+          // 행에서 바로 이어서(참고 앱 Tasks 행의 [Resume]) — 상세를 거치지 않는다
+          <PressableRow onPress={onResume} hitSlop={8} accessibilityLabel={t('진행 중인 일 보기')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 8, borderRadius: 13, borderWidth: 1, borderColor: C.border }}>
+            <AgentLogo brand={x.link.agent || 'claude'} size={12} /><Text style={{ color: C.text2, fontSize: 11.5 }}>{t('이어서')}</Text>
+          </PressableRow>
+        ) : x.link ? <AgentLogo brand={x.link.agent || 'claude'} size={13} /> : null}
       </View>
       {(x.priority && x.priority !== 'none') || x.labels.length || x.source.provider !== 'codingpt' || ws ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 21 }}>

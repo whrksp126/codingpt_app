@@ -13,7 +13,7 @@ import AgentLogo from '../AgentLogo';
 import { CheckRow, Seg, inputStyle } from '../start/StartFields';
 import { openTasksDashboard, openTaskTerminal } from '../tasks/tasksUi';
 import { useAuto, autosOf, loadAutos, closeAuto, openAuto, call, type Auto, type AutoRun } from './autoApi';
-import { PRESETS, DAYS, GRACE, TEMPLATES, autoErr, autoState, cronHint, cronOf, draftOf, draftReady, isLive, runReason, runState, scheduleText, sortAutos, toDraft, whenText } from './autoModel';
+import { PRESETS, DAYS, GRACE, TEMPLATES, RUN_FILTERS, filterRuns, runCounts, autoErr, autoState, cronHint, cronOf, draftOf, draftReady, isLive, runReason, runState, scheduleText, sortAutos, toDraft, whenText } from './autoModel';
 
 const t = i18n.t as (s: string, v?: any) => string;
 const when = (ms?: number | null) => whenText(ms, Date.now(), i18n.getLang());
@@ -25,13 +25,51 @@ export function StateText({ s }: { s: { text: string; tone: string } }) {
   const color = s.tone === 'ok' ? C.success : s.tone === 'err' ? C.error : s.tone === 'need' ? C.warn : C.textDim;
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} /><Text style={{ color: C.text2, fontSize: 12 }}>{t(s.text)}</Text></View>;
 }
-/** 카드 목록 — 홈 자동화 탭과 시트가 같이 쓴다. */
-export function AutoList({ host }: { host: number }) {
+/** 카드 목록 — 홈 자동화 탭과 시트가 같이 쓴다. 위 [자동화 | 실행 기록] 은 참고 앱 AutomationControls 의 세그먼트. */
+export function AutoList({ host, onRun }: { host: number; onRun?: (r: AutoRun) => void }) {
   const C = v2.colors; useAuto();
   const d = autosOf(host);
+  const [seg, setSeg] = useState('list');
   useEffect(() => { void loadAutos(host); }, [host]);
-  const toggle = async (a: Auto, on: boolean) => { haptic.select(); try { await call(on ? 'auto.resume' : 'auto.pause', { id: a.id }, host); } catch (e) { fail(e); } void loadAutos(host); };
   if (d.error) return <Text style={{ color: C.text2, fontSize: 13, padding: 16 }}>{t(autoErr({ code: d.error }))}</Text>;
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ paddingHorizontal: 16 }}><Seg items={[['list', '자동화'], ['runs', '실행 기록']]} value={seg} onChange={setSeg} /></View>
+      {seg === 'runs' ? <RunsList host={host} onRun={onRun} /> : <AutoCards host={host} />}
+    </View>
+  );
+}
+/** 실행 기록(참고 앱 AutomationRunList + 대시보드 요약 카드) — 모든 자동화의 최근 실행. */
+function RunsList({ host, onRun }: { host: number; onRun?: (r: AutoRun) => void }) {
+  const C = v2.colors;
+  const [runs, setRuns] = useState<AutoRun[] | null>(null); const [st, setSt] = useState('all'); const [err, setErr] = useState('');
+  const load = useCallback(() => { call('auto.runs', { limit: 100 }, host).then((r) => { setRuns(r.runs || []); setErr(''); }, (e) => setErr(t(autoErr(e)))); }, [host]);
+  useEffect(() => { load(); const tm = setInterval(load, 15000); return () => clearInterval(tm); }, [load]);
+  if (err && !runs) return <Text style={{ color: C.text2, fontSize: 13, paddingHorizontal: 16 }}>{err}</Text>;
+  if (!runs) return <ActivityIndicator color={C.text3} style={{ margin: 16 }} />;
+  const c = runCounts(runs, Date.now());
+  const list = filterRuns(runs, { status: st });
+  const Card = ({ l, v }: { l: string; v: number }) => <View style={{ flexBasis: '47%', flexGrow: 1, padding: 10, borderWidth: 1, borderColor: C.border, borderRadius: v2.radius.md }}><Text style={{ color: C.textDim, fontSize: 11.5 }}>{t(l)}</Text><Text style={{ color: C.text, fontSize: 17, fontWeight: '500', marginTop: 2, fontVariant: ['tabular-nums'] }}>{v}</Text></View>;
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 16 }}><Card l="성공 · 24시간" v={c.ok24} /><Card l="실패 · 24시간" v={c.fail24} /><Card l="성공 · 7일" v={c.ok7} /><Card l="실패 · 7일" v={c.fail7} /></View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16 }}>
+        {(RUN_FILTERS as [string, string][]).map(([v, n]) => <PressableRow key={v} onPress={() => { haptic.select(); setSt(v); }} style={{ height: 32, paddingHorizontal: 12, justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: st === v ? C.selected : 'transparent' }}><Text style={{ color: st === v ? C.text : C.text2, fontSize: 12.5, fontWeight: st === v ? '600' : '400' }}>{t(n)}</Text></PressableRow>)}
+      </ScrollView>
+      {!list.length ? <Text style={{ color: C.textDim, fontSize: 13, paddingHorizontal: 16, paddingVertical: 12 }}>{t(runs.length ? '조건에 맞는 실행이 없어요' : '아직 실행한 적이 없어요')}</Text> : null}
+      {list.map((r: any) => (
+        <PressableRow key={r.id} onPress={() => (onRun ? onRun(r) : openAuto(host, r.automationId))} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16 }}>
+          <View style={{ flex: 1, gap: 2 }}><Text numberOfLines={1} style={{ color: C.text, fontSize: 14, fontWeight: '500' }}>{r.name}</Text><Text numberOfLines={1} style={{ color: C.textDim, fontSize: 12 }}>{when(r.startedAt)} · {t(r.trigger === 'manual' ? '직접 실행' : '예약 실행')}</Text></View>
+          <StateText s={runState(r)} /><ChevronRight size={15} color={C.textDim} />
+        </PressableRow>
+      ))}
+    </View>
+  );
+}
+function AutoCards({ host }: { host: number }) {
+  const C = v2.colors;
+  const d = autosOf(host);
+  const toggle = async (a: Auto, on: boolean) => { haptic.select(); try { await call(on ? 'auto.resume' : 'auto.pause', { id: a.id }, host); } catch (e) { fail(e); } void loadAutos(host); };
   return (
     <View style={{ gap: 10, paddingHorizontal: 16 }}>
       <Button label={t('새 자동화')} onPress={() => openAuto(host, null, { edit: true })} />
@@ -48,6 +86,7 @@ export function AutoList({ host }: { host: number }) {
           </View>
           <Text style={{ color: C.text2, fontSize: 12.5 }}>{scheduleText(a.schedule.cron, t)} · {a.workspaceName}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><StateText s={autoState(a, d.paused)} /><Text style={{ color: C.textDim, fontSize: 12 }}>{a.enabled && a.nextRunAt ? t('다음 {t}', { t: when(a.nextRunAt) }) : ''}</Text></View>
+          {a.lastRun ? <Text numberOfLines={1} style={{ color: a.lastRun.status === 'failed' ? C.error : C.textDim, fontSize: 12 }}>{t('지난: {s} · {t}', { s: t(runState(a.lastRun).text), t: when(a.lastRun.startedAt) })}</Text> : null}
         </View>
       ))}
     </View>
@@ -85,8 +124,7 @@ export default function AutoHost() {
   return (
     <Sheet visible={open} onClose={back} title={title} maxHeightPct={0.94}>
       {edit ? <Editor host={host} a={edit === 'new' ? null : edit} onDone={(x) => { void loadAutos(host); if (ui.edit) openAuto(host, x.id); else { setEdit(null); void load(); } }} />
-        : ui.list ? <ScrollView><AutoList host={host} /></ScrollView>
-          : run ? (
+        : run ? (
             <ScrollView contentContainerStyle={{ gap: 10, paddingBottom: 20 }}>
               <StateText s={runState(run)} />
               <Text style={{ color: C.textDim, fontSize: 12.5 }}>{when(run.startedAt)}{run.endedAt ? ` → ${when(run.endedAt)}` : ''} · {t(run.trigger === 'manual' ? '직접 실행' : '예약 실행')}</Text>
@@ -98,7 +136,8 @@ export default function AutoHost() {
               {run.precheck && run.precheck.command ? <Out title={`${t('검사 명령')} · ${run.precheck.timedOut ? t('시간 초과') : 'exit ' + run.precheck.exitCode}`} text={`${run.precheck.command}\n\n${run.precheck.output || ''}`} /> : null}
               {run.output ? <Out title={t('끝났을 때의 화면')} text={run.output} /> : null}
             </ScrollView>
-          ) : !a ? <ActivityIndicator color={C.text3} style={{ margin: 20 }} /> : (
+          ) : ui.list ? <ScrollView><AutoList host={host} onRun={(r) => { void openRun(r); }} /></ScrollView>
+          : !a ? <ActivityIndicator color={C.text3} style={{ margin: 20 }} /> : (
             <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 20 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <StateText s={autoState(a, autosOf(host).paused)} /><View style={{ flex: 1 }} />
@@ -106,6 +145,7 @@ export default function AutoHost() {
                 <IconButton onPress={() => { void act(a.enabled ? 'auto.pause' : 'auto.resume', { id: a.id }); }} accessibilityLabel={t(a.enabled ? '끄기' : '켜기')} size={40}>{a.enabled ? <Pause size={17} color={C.text2} /> : <Play size={17} color={C.text2} />}</IconButton>
                 <IconButton onPress={() => Alert.alert(t("'{name}' 을 지울까요?", { name: a.name }), t('실행 기록도 함께 지워져요. 실행이 만든 작업과 터미널은 그대로 남아요.'), [{ text: t('취소'), style: 'cancel' }, { text: t('삭제'), style: 'destructive', onPress: () => { call('auto.remove', { id: a.id, confirm: true }, host).then(() => { closeAuto(); void loadAutos(host); }, fail); } }])} accessibilityLabel={t('삭제')} size={40}><Trash2 size={17} color={C.error} /></IconButton>
               </View>
+              {a.lastRun && a.lastRun.status === 'failed' && a.offReason !== 'failures' ? <PressableRow onPress={() => { void openRun(a.lastRun as AutoRun); }} style={{ padding: 12, borderWidth: 1, borderColor: C.border, borderRadius: v2.radius.md, gap: 2 }}><Text style={{ color: C.error, fontSize: 13, fontWeight: '500' }}>{t('지난 실행이 실패했어요.')}</Text>{runReason(a.lastRun) ? <Text numberOfLines={2} style={{ color: C.text2, fontSize: 12.5 }}>{t(runReason(a.lastRun))}</Text> : null}<Text style={{ color: C.textDim, fontSize: 12 }}>{t('실행 보기')}</Text></PressableRow> : null}
               {a.offReason === 'failures' ? <Text style={{ color: C.text2, fontSize: 13 }}>{t('5번 잇달아 실패해서 꺼졌어요. 원인을 고친 뒤 다시 켜 주세요.')}</Text> : null}
               <Button variant="primary" label={t('지금 실행')} busy={busy} disabled={a.live} onPress={() => { void act('auto.runNow', { id: a.id }); }} />
               <View style={{ gap: 8 }}>
