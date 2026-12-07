@@ -26,7 +26,7 @@ export const createIssue = (host: number, f: IssueFields & { provider: string; d
 export const updateIssue = (host: number, id: string, f: Partial<IssueFields>) => orchRpc<{ issue: Issue }>('orch.issueUpdate', { id, ...f }, host, T);
 export const deleteIssue = (host: number, id: string) => orchRpc('orch.issueDelete', { id }, host, T);
 export const startIssue = (host: number, id: string, mode: IssueMode, agent: string, cwd: string, markStarted = false) =>
-  orchRpc<{ issue: Issue; started: { mode: IssueMode; taskId: string | null; tid: number | null; cwd: string } }>('orch.issueStart', { id, mode, agent, cwd, ...(markStarted ? { markStarted } : {}) }, host, 90000);
+  orchRpc<{ issue: Issue; started: { mode: IssueMode; taskId: string | null; tid: number | null; threadId?: string | null; cwd: string } }>('orch.issueStart', { id, mode, agent, cwd, view: 'chat', ...(markStarted ? { markStarted } : {}) }, host, 90000);
 export const attachIssue = (host: number, id: string, path: string, attId: string, name?: string) =>
   orchRpc<{ issue: Issue }>('orch.issueAttach', { id, path, attId, ...(name ? { name } : {}) }, host, T);
 export const detachIssue = (host: number, id: string, attId: string) => orchRpc<{ issue: Issue }>('orch.issueDetach', { id, attId }, host, T);

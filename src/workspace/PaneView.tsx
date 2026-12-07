@@ -47,6 +47,8 @@ import TerminalSizeCover from './TerminalSizeCover';
 import ChatBody from './chat/ChatBody';
 import ChatSurface from './conv/ChatSurface';
 import ModeToggle from './chat/ModeToggle';
+import convService, { toConvError } from '../services/convService';
+import { errorText as convErrorText } from './conv/convModel';
 import { usePaneApprovals } from '../components/approval/paneApproval';
 import { useWorkspaceShell } from '../contexts/WorkspaceShellContext';
 import { useUser } from '../contexts/UserContext';
@@ -647,6 +649,22 @@ function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: 
     }),
   );
   const showToggle = resolveToggleVisible({ isTerm: activeIsTerm, win: activeWin, chatMode, agentOn, chatReady, betaOn: chatBetaOn });
+  // TUI → 채팅(v2) 이어가기 — 옛 채팅 보기(v1)가 꺼진 지금 같은 자리 토글의 행동(2026-12-07 사용자 요청: 쌍방 전환,
+  //  PC pane.js `_modeAdopt` 와 같은 규칙). 데몬이 TUI 를 끝내고 그 대화를 채팅 탭으로 넘긴다(conv.adopt).
+  const { openChatThread } = useWorkspaceShell();
+  const convOffHere = useSyncExternalStore(convService.subscribeHostCaps, convService.serverDisabledConv);
+  const showAdopt = !showToggle && !convOffHere && activeIsTerm && typeof activeWin === 'number' && agentOn;
+  const adoptBusyRef = useRef(false);
+  const adoptToChat = useCallback(async () => {
+    if (adoptBusyRef.current || typeof activeWin !== 'number') return;
+    adoptBusyRef.current = true;
+    try {
+      const r = await convService.adopt(host, cwd, activeWin);
+      if (r && r.thread && r.thread.id) openChatThread(ws.id, r.thread.id, r.thread.title || '');
+    } catch (e) {
+      showAppAlert({ title: i18n.t('채팅으로 이어가기'), message: convErrorText(toConvError(e).code) });
+    } finally { adoptBusyRef.current = false; }
+  }, [activeWin, host, cwd, ws.id, openChatThread]);
   // 채팅 본문은 lazy 마운트 — 한 번 Chat 모드였던 탭은 TUI/다른 탭으로 가도 마운트를 유지한다.
   // 숨겨진 ChatBody는 active=false라 폴링/스트림 구독은 0이고 화면 상태만 메모리에 남는다.
   const chatEver = useRef<Set<number>>(new Set());
@@ -1145,6 +1163,7 @@ function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: 
         {showToggle ? (
           <ModeToggle mode={chatMode ? 'chat' : 'tui'} onToggle={() => setTabMode(chatMode ? 'tui' : 'chat')} />
         ) : null}
+        {showAdopt ? <ModeToggle mode="tui" onToggle={() => { void adoptToChat(); }} /> : null}
         {/* 알림 하이라이트 오버레이(맨 위) — showNotif 동안만, opacity 는 깜빡임 애니메이션 */}
         {showNotif ? (
           // 알림 테두리 = warn 헤어라인(주의 신호 — 액센트 아님, 설계 §0.5). 두 번 깜빡임은 위 시퀀스 그대로.

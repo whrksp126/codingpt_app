@@ -295,6 +295,8 @@ export default function IssuesHost() {
             setSel(null);
             if (st.taskId) { openTasksDashboard({ taskId: st.taskId, host }); return; }
             const w = (wss as any[]).find((y) => y.localPath === st.cwd);
+            // 채팅으로 시작(기본) — 그 워크스페이스의 대화 탭으로 연다.
+            if (w && st.threadId) { closeIssues(); const Sh: any = SRef.current; if (Sh.activeWsId !== w.id) Sh.setActive(w.id); Sh.openChatThread?.(w.id, st.threadId, ''); return; }
             if (w && st.tid != null) { closeIssues(); void openTaskTerminal(() => SRef.current, w.id, st.tid, false); }
           }} />
       ) : null}
@@ -384,7 +386,7 @@ const SAVE_TEXT: Record<SaveStatus, string> = { idle: '', dirty: '저장 중…'
 type WsOpt = { cwd: string; label: string };
 function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose, onPick, say, onStarted }: {
   host: number; issue: Issue | null; issues: Issue[]; wsOpts: (keep: string) => WsOpt[]; defaultCwd: string; ghCwds: Set<string>;
-  onClose: () => void; onPick: (p: Pick) => void; say: (m: string) => void; onStarted: (st: { taskId: string | null; tid: number | null; cwd: string }) => void;
+  onClose: () => void; onPick: (p: Pick) => void; say: (m: string) => void; onStarted: (st: { taskId: string | null; tid: number | null; threadId?: string | null; cwd: string }) => void;
 }) {
   const C = v2.colors;
   const insets = useSafeAreaInsets();
@@ -543,7 +545,7 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
       if (r?.issue) patchIssue(host, r.issue);
       say(t('시작했어요'));
       setStartOpen(false);
-      if (r?.started) onStarted({ taskId: r.started.taskId, tid: r.started.tid, cwd: at });
+      if (r?.started) onStarted({ taskId: r.started.taskId, tid: r.started.tid, threadId: r.started.threadId || null, cwd: at });
     } catch (e: any) { say(errText(e?.code || 'START_FAILED')); } finally { setBusy(''); }
   };
   //  GitHub 로 올리기 — 밖에 글을 올리는 일이라 자동으로 하지 않는다(누를 때만). 올린 뒤 이 PC 의 초안은 지운다(첨부는 옮겨 붙인다).
@@ -666,7 +668,7 @@ function IssueDetail({ host, issue, issues, wsOpts, defaultCwd, ghCwds, onClose,
           {issue?.linId ? <CheckRow label={t('Linear 상태를 진행 중으로')} on={mark} onPress={() => setMark((v) => !v)} /> : null}
           <Button label={t('시작')} variant="primary" busy={busy === 'start'} disabled={!!busy} onPress={() => { void start(); }} />
           {live?.link ? (
-            <Button label={t('진행 중인 일 보기')} variant="ghost" onPress={() => { setStartOpen(false); onStarted({ taskId: live.link?.taskId || null, tid: live.link?.tid ?? null, cwd: live.link?.cwd || live.cwd }); }} />
+            <Button label={t('진행 중인 일 보기')} variant="ghost" onPress={() => { setStartOpen(false); onStarted({ taskId: live.link?.taskId || null, tid: live.link?.tid ?? null, threadId: (live.link as any)?.threadId || null, cwd: live.link?.cwd || live.cwd }); }} />
           ) : null}
           {canGh ? <Button label={t('GitHub 이슈로 만들기')} variant="ghost" busy={busy === 'gh'} disabled={!!busy} onPress={() => { void toGithub(); }} /> : null}
         </View>
