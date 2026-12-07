@@ -69,7 +69,8 @@ export function subscribeDropTarget(fn: () => void): () => void {
 
 // ── 탭바 가로 스크롤러 — 드래그 중 끝단 자동 스크롤용(PaneHeader 가 등록) ──
 //  scrollBy: 오프셋을 dx 만큼 이동(클램프). 실제로 움직였으면 true.
-export interface TabScroller { scrollBy(dx: number): boolean }
+//  lock: 탭바 네이티브 스크롤 즉시 잠금/해제(setNativeProps) — 픽업 순간 React 리렌더를 기다리면 늦다(아래 useDragHandle 주석).
+export interface TabScroller { scrollBy(dx: number): boolean; lock?(on: boolean): void }
 const tabScrollers = new Map<string, TabScroller>();
 export function registerTabScroller(paneId: string, s: TabScroller): void { tabScrollers.set(paneId, s); }
 export function unregisterTabScroller(paneId: string): void { tabScrollers.delete(paneId); }

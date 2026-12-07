@@ -30,7 +30,7 @@ import { subscribeAgentState, agentSnapOf } from '../services/agentStateStore';
 import { resolveAgentPresence, resolveToggleVisible, resolveChatReady, agentSigOf, tabModeOf, resolveAgentBrand } from './agentPresence';
 import chatBeta from '../services/chatBeta';
 import AgentLogo, { AGENT_LOGO_BRANDS } from './AgentLogo';
-import { setPaneRect, removePaneRect, setTabRect, removeTabRect, registerMeasurer, unregisterMeasurer, getDragSrc, subscribeDragSrc, registerTabScroller, unregisterTabScroller, getDropTarget, subscribeDropTarget, type DragSrc } from './paneRegistry';
+import { setPaneRect, removePaneRect, setTabRect, removeTabRect, registerMeasurer, unregisterMeasurer, getDragSrc, subscribeDragSrc, registerTabScroller, unregisterTabScroller, getTabScroller, getDropTarget, subscribeDropTarget, type DragSrc } from './paneRegistry';
 import { FindBar, NotesTray, NoteSheet, HistorySheet, MarkupModal, noteWords, type BrowserNote } from './browser/BrowserExtras';
 import { notesText, NOTE_MAX, zoomStep } from './browser/browserModel';
 import { SendSheet, type SendSpec } from './git/GitSheets';
@@ -257,6 +257,12 @@ function useDragHandle(id: string, label: string, tabIndex: number, cb: PaneCall
   const lastXY = useRef({ x: 0, y: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clear = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+  // 탭바(가로 ScrollView) 네이티브 스크롤 잠금 — ★scrollEnabled={!dragSrc} 만으로는 늦는다(2026-12-07 실측).
+  //  픽업 직후 JS 스레드가 드래그 시작 렌더(측정·오버레이)로 바쁜 동안 scrollEnabled=false 가 네이티브에
+  //  닿기 전에 손가락이 움직이면, Android HorizontalScrollView 는 **가로 성분이 slop 만 넘어도**(세로 우세여도)
+  //  터치를 가로채 JS 드래그를 cancel 시켰다 → 터미널/채팅 탭을 아래로 끌어 분할하면 grant 직후 terminate.
+  //  (프리뷰 pane 헤더는 ScrollView 밖이라 멀쩡했다.) 그래서 픽업 타이머 안에서 렌더보다 먼저 직접 잠근다.
+  const lockScroll = (on: boolean) => { if (tabIndexRef.current >= 0) getTabScroller(idRef.current)?.lock?.(on); };
   const pan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponderCapture: (e) => {
@@ -264,6 +270,7 @@ function useDragHandle(id: string, label: string, tabIndex: number, cb: PaneCall
         startXY.current = lastXY.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
         timer.current = setTimeout(() => {
           armed.current = true; started.current = true;
+          lockScroll(true); // 렌더보다 먼저 — 위 주석
           haptic.select();
           // 롱프레스 성립 즉시 드래그 시작 표시(정지 상태에서도 고스트/존이 떠서 "잡혔다"가 보인다).
           cbRef.current.onDragStart(idRef.current, labelRef.current, tabIndexRef.current);
@@ -289,11 +296,11 @@ function useDragHandle(id: string, label: string, tabIndex: number, cb: PaneCall
       },
       onPanResponderMove: (e) => cbRef.current.onDragMove(e.nativeEvent.pageX, e.nativeEvent.pageY),
       onPanResponderRelease: (e) => {
-        clear(); armed.current = false; granted.current = false; started.current = false;
+        clear(); lockScroll(false); armed.current = false; granted.current = false; started.current = false;
         cbRef.current.onDragEnd(e.nativeEvent.pageX, e.nativeEvent.pageY);
       },
       onPanResponderTerminate: () => {
-        clear(); armed.current = false; granted.current = false;
+        clear(); lockScroll(false); armed.current = false; granted.current = false;
         if (started.current) { started.current = false; cbRef.current.onDragEnd(NaN, NaN); } // 취소 정리
       },
     }),
@@ -302,6 +309,7 @@ function useDragHandle(id: string, label: string, tabIndex: number, cb: PaneCall
   //  드래그 취소(NaN 좌표는 어느 pane 에도 안 맞아 고스트/존 정리만 된다).
   const onTouchEnd = () => {
     clear();
+    if (armed.current || started.current) lockScroll(false);
     if (started.current && !granted.current) {
       started.current = false; armed.current = false;
       cbRef.current.onDragEnd(NaN, NaN);
@@ -1313,6 +1321,8 @@ function PaneHeader({
         svRef.current?.scrollTo({ x: nx, animated: false });
         return true;
       },
+      // ★ setNativeProps 로 즉시 — scrollEnabled prop 은 드래그 종료 렌더에서 다시 맞춰진다.
+      lock: (on: boolean) => { (svRef.current as any)?.setNativeProps?.({ scrollEnabled: !on }); },
     });
     return () => unregisterTabScroller(node.id);
   }, [node.id]);
