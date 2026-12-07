@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExtern
 import { Alert, View, Text, Pressable, PanResponder, LayoutChangeEvent, useWindowDimensions, ActivityIndicator, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openHome } from './home/homeUi';
-import { DotsThree, GitBranch, SidebarSimple, House, Bell, Plus, ListBullets } from '../components/icons';
+import { DotsThree, GitBranch, SidebarSimple, House, Bell, Plus, Folder, CheckCircle, ClockCounterClockwise, NotePencil } from '../components/icons';
 import IdeBody from './IdeBody';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import PressableScale from '../components/ui/PressableScale';
@@ -780,6 +780,23 @@ export default function WorkspaceView() {
   const [quick, setQuick] = useState<{ tid: number | null } | null>(null);
   const crewLeaf: any = rt?.focusId ? T.findLeaf(rt.layout, rt.focusId) : null;
   const crewTab: any = crewLeaf && crewLeaf.kind === 'terminal' ? crewLeaf.tabs[crewLeaf.active] : null;
+  // 오른쪽 도구 줄(PC workspace-view.js tools 미러). 폭 실측: 헤더 - 왼쪽 컨트롤 - 이름 최소폭 - [⋯].
+  const [hdrW, setHdrW] = useState(0);
+  const [leftW, setLeftW] = useState(0);
+  const toolGit = ws && rt ? gitTargetOf(ws, S.wsDisplayName(ws)) : null;
+  const tools: { id: string; label: string; icon: any; on?: boolean; run: () => void }[] = ws && rt ? [
+    { id: 'add', label: i18n.t('추가'), icon: Plus, run: () => setAddSheet(true) },
+    { id: 'tree', label: i18n.t('파일 트리'), icon: Folder, on: treeOpen, run: () => { collapseKeyAssist(); setTreeOpen((v) => !v); } },
+    ...(toolGit ? [
+      { id: 'changes', label: i18n.t('변경'), icon: GitBranch, run: () => openGit(toolGit) },
+      { id: 'checks', label: i18n.t('체크와 리뷰'), icon: CheckCircle, run: () => openGit(toolGit, 'pr') },
+      { id: 'vault', label: i18n.t('세션 보관함'), icon: ClockCounterClockwise, run: () => openVault(toolGit) },
+    ] : []),
+    ...(hostHasNotes(ws.hostDeviceId ?? null) ? [{ id: 'notes', label: i18n.t('메모'), icon: NotePencil, run: () => setNotes({ wsId: ws.id, cwd: ws.localPath || '', host: ws.hostDeviceId ?? null }) }] : []),
+  ] : [];
+  const TOOL_STEP = 38;   // IconButton 36 + gap 2
+  const toolFit = hdrW ? Math.max(0, Math.min(tools.length, Math.floor((hdrW - 16 - (showOpen ? leftW + 8 : 0) - 96 - 8 - TOOL_STEP) / TOOL_STEP))) : 0;
+
   const openMore = () => {
     const w = wsRef.current; const r = rtRef.current;
     if (!w || !r) return;
@@ -787,7 +804,6 @@ export default function WorkspaceView() {
     const leaf: any = r.focusId ? T.findLeaf(r.layout, r.focusId) : null;
     const tabs: T.TerminalTab[] | null = leaf && leaf.kind === 'terminal' ? leaf.tabs : null;
     const tab = tabs ? tabs[leaf.active] : null;
-    const g = gitTargetOf(w, S.wsDisplayName(w));
     const closeOthers = () => {
       const terms = tabs!.filter((x, i) => i !== leaf.active && (!x.kind || x.kind === 'term'));
       const run = () => {
@@ -798,13 +814,11 @@ export default function WorkspaceView() {
       Alert.alert(i18n.t('다른 탭 닫기'), i18n.t('터미널 {n}개가 모든 기기에서 끝납니다. 돌고 있는 작업도 멈춰요.', { n: terms.length }), [{ text: i18n.t('취소'), style: 'cancel' }, { text: i18n.t('닫기'), style: 'destructive', onPress: run }]);
     };
     setMoreItems([
-      { label: i18n.t('파일'), run: () => setTreeOpen(true) },
-      ...(g ? [{ label: i18n.t('변경'), run: () => openGit(g) }, { label: i18n.t('체크와 리뷰'), hint: i18n.t('PR 검사·댓글'), run: () => openGit(g, 'pr') }, { label: i18n.t('세션 보관함'), hint: i18n.t('이 PC 의 모든 대화에서 찾고 이어 가기'), run: () => openVault(g) }] : []),
-      ...(hostHasNotes(w.hostDeviceId ?? null) ? [{ label: i18n.t('메모'), hint: i18n.t('적어 두고 에이전트에게 보내기'), run: () => setNotes({ wsId: w.id, cwd: w.localPath || '', host: w.hostDeviceId ?? null }) }] : []),
+      // 헤더 도구 줄에서 폭이 모자라 숨은 것만(PC [⋯] 와 같은 규칙) — 보이는 도구는 중복하지 않는다.
+      ...tools.slice(0, tools.length - toolFit).map((tl) => ({ label: tl.label + (tl.on ? ' · ' + i18n.t('열림') : ''), run: tl.run })),
       { label: i18n.t('열린 포트'), run: () => setPortsSheet(true) },
       ...(hostHasStart(w.hostDeviceId ?? null) ? [{ label: i18n.t('빠른 명령'), hint: i18n.t('저장한 명령·프롬프트 실행'), run: () => setQuick({ tid: tab && (!tab.kind || tab.kind === 'term') && typeof tab.win === 'number' ? tab.win : null }) }] : []),
       { label: i18n.t('플로팅 터미널'), hint: i18n.t('그 PC 의 홈 폴더 터미널'), run: () => setFloatHost(w.hostDeviceId ?? null) },
-      { label: i18n.t('새 탭'), run: () => setAddSheet(true) },
       ...(tab && tabs ? [
         null,
         { head: i18n.t('지금 탭') },
@@ -828,8 +842,9 @@ export default function WorkspaceView() {
       <DictateSheet open={!!dictate} onClose={() => setDictate(null)} onInsert={(s) => { if (dictate) getTermInsert(dictate)?.insert(s.replace(/\s*\n\s*/g, ' ')); }} />
       <FloatTerminal host={floatHost} onClose={() => setFloatHost(undefined)} />
       {/* main-top — 사이드바 접힘 시 PC 처럼 상단 컨트롤(토글·벨·+)+구분선이 여기로 붙는다(아이콘 유지). */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 8, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
+      <View onLayout={(e) => setHdrW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 8, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
         {showOpen ? (
+          <View onLayout={(e) => setLeftW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row' }}>
           // 접힘 시 축약 컨트롤(토글·알림) — 워크스페이스 추가(+)는 사이드바를 열어야 보인다.
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             {/* 채움 유무로 열림/닫힘 표현(색 아님) */}
@@ -847,14 +862,9 @@ export default function WorkspaceView() {
             </View>
             <View style={{ width: 1, height: 20, backgroundColor: C.border, marginLeft: 4 }} />
           </View>
-        ) : null}
-        {ws && rt ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {/* [목록] │ 이름 — 파일 트리 패널 토글(찾기·+ 와 같은 IconButton) */}
-            <IconButton icon={ListBullets} selected={treeOpen} accessibilityLabel={i18n.t('파일 트리')} onPress={() => { collapseKeyAssist(); setTreeOpen((v) => !v); }} />
-            <View style={{ width: 1, height: 18, backgroundColor: C.border, marginHorizontal: 6 }} />
           </View>
         ) : null}
+        {/* 파일 트리 토글은 오른쪽 도구 줄로 옮겼다(PC workspace-view.js 2026-12-02 미러 — 제목 왼쪽엔 이름만). */}
         {/* 제목 + 요약 한 줄(참고 앱 MobileSessionTitleBlock) — 어느 PC 의 무엇이 열려 있는지. */}
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ color: C.text, fontSize: ws ? v2.font.size.body : v2.font.size.h2, fontWeight: '600', fontFamily: v2.font.sans }}>
@@ -870,9 +880,12 @@ export default function WorkspaceView() {
             무엇을 추가할지는 버튼 아래 팝오버가 **이름으로** 말한다. 호스트 오프라인이면 비활성(smartAdd 가드). */}
         {ws && rt ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, opacity: hostOffline ? 0.34 : 1 }}>
-            <IconButton icon={GitBranch} accessibilityLabel={i18n.t('Git 변경 보기')} onPress={() => { const g = gitTargetOf(ws, S.wsDisplayName(ws)); if (g) openGit(g); }} />
-            <IconButton icon={Plus} accessibilityLabel={i18n.t('추가')} onPress={() => setAddSheet(true)} />
+            {/* PC 미러: [⋯][+][파일 트리][변경][체크][보관함][메모] — 폭이 모자라면 왼쪽 것부터 [⋯] 안으로.
+                [⋯] 는 숨은 도구 + 기존 더보기 항목을 함께 담으므로 항상 보인다. */}
             <IconButton icon={DotsThree} accessibilityLabel={i18n.t('더 보기')} onPress={openMore} />
+            {tools.slice(tools.length - toolFit).map((tl) => (
+              <IconButton key={tl.id} icon={tl.icon} selected={tl.on} accessibilityLabel={tl.label} onPress={tl.run} />
+            ))}
           </View>
         ) : null}
       </View>
