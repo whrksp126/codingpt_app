@@ -80,6 +80,8 @@ export default function Button({
           opacity: disabled ? (IOS ? 0.34 : 0.38) : 1,
           alignSelf: stretch ? undefined : 'flex-start',
           flex: stretch ? 1 : undefined,
+          // flex:1 = flexBasis 0 — 세로로 쌓는 부모(알럿 버튼 열)에선 높이가 0 으로 접혀 버튼이 사라진다. 높이를 바닥으로 고정.
+          minHeight: stretch ? (size === 'sm' ? 36 : 44) : undefined,
         },
         style,
       ]}
