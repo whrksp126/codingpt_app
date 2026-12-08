@@ -845,7 +845,7 @@ export default function WorkspaceView() {
       <View onLayout={(e) => setHdrW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, paddingHorizontal: 8, backgroundColor: C.surface, borderBottomWidth: 1, borderBottomColor: C.border }}>
         {showOpen ? (
           <View onLayout={(e) => setLeftW(e.nativeEvent.layout.width)} style={{ flexDirection: 'row' }}>
-          // 접힘 시 축약 컨트롤(토글·알림) — 워크스페이스 추가(+)는 사이드바를 열어야 보인다.
+          {/* 접힘 시 축약 컨트롤(토글·알림) — 워크스페이스 추가(+)는 사이드바를 열어야 보인다. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             {/* 채움 유무로 열림/닫힘 표현(색 아님) */}
             <IconButton icon={SidebarSimple} weight={(isWide ? dockedOpen : drawerOpen) ? 'fill' : 'regular'} accessibilityLabel={i18n.t('워크스페이스 목록')} onPress={onOpenSidebar} />
