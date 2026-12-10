@@ -19,7 +19,7 @@ import { api } from '../utils/api';
 import { useDictationAllowed, setDictationAllowed, ensureDictationConsent } from '../utils/dictationConsent';
 import { useKeyAssistEnabled, setKeyAssistEnabled } from '../utils/keyAssistEnabledSetting';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check, Trash, Plugs, Robot, ListBullets, Lightning, SealCheck, Link as LinkIc } from './icons';
+import { User as UserIc, Desktop, X, MagnifyingGlass, CaretRight, CaretLeft, TerminalWindow, Sun, Moon, Bell, Palette, Keyboard, Command as CommandIc, TextAa, WifiHigh, Info, Flask, Check, Trash, Plugs, Robot, ListBullets, Lightning, SealCheck, Link as LinkIc, Cpu } from './icons';
 
 import { v2 } from '../theme/v2Tokens';
 import { useResponsive } from '../hooks/useResponsive';
@@ -50,7 +50,7 @@ import { useLangSetting, setLangSetting, langOptions, deviceLang, type LangSetti
 const C = v2.colors;
 const R = v2.radius;
 
-type Section = 'shares' | 'ssh' | 'agents' | 'skills' | 'plugins' | 'accounts' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
+type Section = 'shares' | 'ssh' | 'agents' | 'skills' | 'plugins' | 'accounts' | 'localai' | 'usage' | 'cleanup' | 'resources' | 'appearance' | 'keyassist' | 'display' | 'shortcuts' | 'notifications' | 'remote' | 'account' | 'lab' | 'about';
 
 // 다른 화면(명령 팔레트의 "단축키 설정" 등)에서 특정 섹션으로 바로 들어오게 하는 통로.
 //  모달은 항상 마운트돼 있고 `open` 으로만 켜지므로, 열릴 때 한 번 소비한다.
@@ -73,6 +73,7 @@ const NAV: { key: Section; label: string; group: string; keywords: string; icon:
   { key: 'plugins', label: '플러그인', group: '일반', keywords: 'plugin 테마 theme 문법 syntax 아이콘 편집기 확장 extension', icon: (c) => <Plugs size={18} color={c} /> },
   { key: 'agents', label: '에이전트', group: '에이전트', keywords: 'AI CLI 설치 연결 Claude Codex Gemini Copilot Cursor OpenCode', icon: (c) => <Robot size={18} color={c} /> },
   { key: 'accounts', label: 'AI 계정', group: '에이전트', keywords: '로그인 전환 account switch 구독 회사 개인', icon: (c) => <UserIc size={18} color={c} /> },
+  { key: 'localai', label: '로컬 AI', group: '에이전트', keywords: '로컬 LLM local model 모델 Ollama Qwen 오프라인 offline 내 PC GPU', icon: (c) => <Cpu size={18} color={c} /> },
   { key: 'skills', label: '스킬', group: '에이전트', keywords: 'skill SKILL.md 스킬 에이전트 안내', icon: (c) => <ListBullets size={18} color={c} /> },
   { key: 'usage', label: '사용 통계', group: '에이전트', keywords: '토큰 비용 token usage cost 모델 한도', icon: (c) => <Lightning size={18} color={c} /> },
   { key: 'account', label: '계정', group: '계정 및 기기', keywords: '프로필 닉네임 로그인 암호화 기기 로그아웃 탈퇴', icon: (c) => <SealCheck size={18} color={c} /> },
@@ -419,7 +420,7 @@ export default function SettingsModal({ visible, onRequestClose }: { visible?: b
       );
     }
     if (sec === 'shares') return <SharesScreen />;
-    if (sec === 'ssh' || sec === 'skills' || sec === 'plugins' || sec === 'accounts' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
+    if (sec === 'ssh' || sec === 'skills' || sec === 'plugins' || sec === 'accounts' || sec === 'localai' || sec === 'usage' || sec === 'cleanup' || sec === 'resources') return <ManageScreen kind={sec} onClose={close} />;
     if (sec === 'shortcuts') {
       // 명령 팔레트의 목록과 **같은 표**(palette/commands.ts)를 그린다 — 표에 줄을 더하면 두 곳에
       //  동시에 나타난다.

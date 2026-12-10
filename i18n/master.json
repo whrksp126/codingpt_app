@@ -16383,5 +16383,429 @@
     "es": "Información y actualizaciones",
     "de": "Info & Updates",
     "fr": "À propos et mises à jour"
+  },
+  "16GB 기기용. 가벼운 작업": {
+    "en": "For 16GB machines. Light tasks",
+    "ja": "16GB の機種向け。軽い作業",
+    "zh-CN": "适用于 16GB 设备。轻量任务",
+    "es": "Para equipos de 16 GB. Tareas ligeras",
+    "de": "Für 16-GB-Geräte. Leichte Aufgaben",
+    "fr": "Pour les machines de 16 Go. Tâches légères"
+  },
+  "2026-12 공개. 코딩·도구 사용·추론(MoE, 토큰당 약 3B 활성). 48GB 이상 권장": {
+    "en": "Released Dec 2026. Coding, tool use and reasoning (MoE, ~3B active per token). 48GB+ recommended",
+    "ja": "2026年12月公開。コーディング・ツール使用・推論(MoE、トークンあたり約3Bが有効)。48GB以上推奨",
+    "zh-CN": "2026 年 12 月发布。编程、工具调用与推理(MoE,每个 token 约 3B 激活)。建议 48GB 以上",
+    "es": "Publicado en dic. 2026. Programación, uso de herramientas y razonamiento (MoE, ~3B activos por token). Se recomiendan 48 GB o más",
+    "de": "Erschienen Dez. 2026. Programmieren, Tool-Nutzung und Reasoning (MoE, ~3B aktiv pro Token). 48 GB+ empfohlen",
+    "fr": "Publié en déc. 2026. Code, outils et raisonnement (MoE, ~3B actifs par jeton). 48 Go ou plus recommandés"
+  },
+  "24GB 기기용. 빠름": {
+    "en": "For 24GB machines. Fast",
+    "ja": "24GB の機種向け。高速",
+    "zh-CN": "适用于 24GB 设备。速度快",
+    "es": "Para equipos de 24 GB. Rápido",
+    "de": "Für 24-GB-Geräte. Schnell",
+    "fr": "Pour les machines de 24 Go. Rapide"
+  },
+  "Claude 가 일을 나눠 맡기는 서브에이전트가 쓸 모델이에요. 메모리가 넉넉하지 않으면 메인과 같게 두세요.": {
+    "en": "The model used by subagents Claude delegates work to. Keep it the same as the main model unless you have plenty of memory.",
+    "ja": "Claude が作業を任せるサブエージェントが使うモデルです。メモリに余裕がなければメインと同じにしてください。",
+    "zh-CN": "Claude 分派任务的子代理所用的模型。内存不充裕时请与主模型保持一致。",
+    "es": "El modelo que usan los subagentes a los que Claude delega trabajo. Déjalo igual que el principal si no te sobra memoria.",
+    "de": "Das Modell für Subagenten, an die Claude Arbeit verteilt. Lass es gleich wie das Hauptmodell, wenn der Speicher knapp ist.",
+    "fr": "Le modèle utilisé par les sous-agents auxquels Claude délègue. Gardez le même que le principal si la mémoire est limitée."
+  },
+  "CodingPT 전용으로 실행 중": {
+    "en": "Running for CodingPT",
+    "ja": "CodingPT 専用で実行中",
+    "zh-CN": "CodingPT 专用实例运行中",
+    "es": "En ejecución para CodingPT",
+    "de": "Läuft für CodingPT",
+    "fr": "En cours pour CodingPT"
+  },
+  "Ollama 가 설치돼 있지 않아요": {
+    "en": "Ollama isn't installed",
+    "ja": "Ollama がインストールされていません",
+    "zh-CN": "尚未安装 Ollama",
+    "es": "Ollama no está instalado",
+    "de": "Ollama ist nicht installiert",
+    "fr": "Ollama n'est pas installé"
+  },
+  "Ollama 설치": {
+    "en": "Install Ollama",
+    "ja": "Ollama をインストール",
+    "zh-CN": "安装 Ollama",
+    "es": "Instalar Ollama",
+    "de": "Ollama installieren",
+    "fr": "Installer Ollama"
+  },
+  "{model} 은 약 {gb}GB 라 이 PC({ram}GB)에서는 매우 느리거나 실행되지 않을 수 있어요. 그래도 받을까요?": {
+    "en": "{model} is about {gb}GB, so it may be very slow or fail to run on this PC ({ram}GB). Download anyway?",
+    "ja": "{model} は約 {gb}GB のため、この PC({ram}GB)ではとても遅いか動かない可能性があります。それでもダウンロードしますか?",
+    "zh-CN": "{model} 约 {gb}GB,在这台 PC({ram}GB)上可能非常慢或无法运行。仍要下载吗?",
+    "es": "{model} ocupa unos {gb} GB, así que en este PC ({ram} GB) puede ir muy lento o no funcionar. ¿Descargarlo igualmente?",
+    "de": "{model} hat etwa {gb} GB und läuft auf diesem PC ({ram} GB) evtl. sehr langsam oder gar nicht. Trotzdem laden?",
+    "fr": "{model} fait environ {gb} Go : sur ce PC ({ram} Go) il peut être très lent ou ne pas fonctionner. Télécharger quand même ?"
+  },
+  "{model} 파일을 이 PC 에서 지워요. 다시 쓰려면 다시 받아야 해요.": {
+    "en": "Deletes the {model} files from this PC. You'll need to download it again to use it.",
+    "ja": "{model} のファイルをこの PC から削除します。再び使うには再ダウンロードが必要です。",
+    "zh-CN": "将从这台 PC 删除 {model} 的文件。再次使用需要重新下载。",
+    "es": "Elimina los archivos de {model} de este PC. Para volver a usarlo tendrás que descargarlo de nuevo.",
+    "de": "Löscht die Dateien von {model} auf diesem PC. Zum erneuten Nutzen musst du es neu laden.",
+    "fr": "Supprime les fichiers de {model} de ce PC. Il faudra le retélécharger pour le réutiliser."
+  },
+  "그 PC 의 CodingPT 앱을 업데이트하면 쓸 수 있어요": {
+    "en": "Update the CodingPT app on that PC to use this",
+    "ja": "その PC の CodingPT アプリを更新すると使えます",
+    "zh-CN": "更新那台 PC 上的 CodingPT 应用后即可使用",
+    "es": "Actualiza la app de CodingPT en ese PC para usarlo",
+    "de": "Aktualisiere die CodingPT-App auf diesem PC, um das zu nutzen",
+    "fr": "Mettez à jour l'app CodingPT sur ce PC pour l'utiliser"
+  },
+  "내려받기 페이지": {
+    "en": "Download page",
+    "ja": "ダウンロードページ",
+    "zh-CN": "下载页面",
+    "es": "Página de descarga",
+    "de": "Download-Seite",
+    "fr": "Page de téléchargement"
+  },
+  "다른 PC 의 터미널은 그 워크스페이스에서 '터미널 추가' 로 여세요": {
+    "en": "For another PC, open the terminal from that workspace with 'Add terminal'",
+    "ja": "別の PC のターミナルは、そのワークスペースの「ターミナルを追加」から開いてください",
+    "zh-CN": "其他 PC 的终端请在该工作区通过“添加终端”打开",
+    "es": "Para otro PC, abre la terminal desde ese espacio de trabajo con 'Añadir terminal'",
+    "de": "Für einen anderen PC öffne das Terminal in diesem Workspace über „Terminal hinzufügen“",
+    "fr": "Pour un autre PC, ouvrez le terminal depuis cet espace de travail via « Ajouter un terminal »"
+  },
+  "로컬 AI": {
+    "en": "Local AI",
+    "ja": "ローカル AI",
+    "zh-CN": "本地 AI",
+    "es": "IA local",
+    "de": "Lokale KI",
+    "fr": "IA locale"
+  },
+  "로컬 AI 상태를 읽지 못했어요": {
+    "en": "Couldn't read the local AI status",
+    "ja": "ローカル AI の状態を読み込めませんでした",
+    "zh-CN": "无法读取本地 AI 状态",
+    "es": "No se pudo leer el estado de la IA local",
+    "de": "Status der lokalen KI konnte nicht gelesen werden",
+    "fr": "Impossible de lire l'état de l'IA locale"
+  },
+  "로컬 AI 엔진을 시작하지 못했어요": {
+    "en": "Couldn't start the local AI engine",
+    "ja": "ローカル AI エンジンを起動できませんでした",
+    "zh-CN": "无法启动本地 AI 引擎",
+    "es": "No se pudo iniciar el motor de IA local",
+    "de": "Die lokale KI-Engine konnte nicht starten",
+    "fr": "Impossible de démarrer le moteur d'IA locale"
+  },
+  "로컬 AI 엔진을 켰어요": {
+    "en": "Local AI engine started",
+    "ja": "ローカル AI エンジンを起動しました",
+    "zh-CN": "已启动本地 AI 引擎",
+    "es": "Motor de IA local iniciado",
+    "de": "Lokale KI-Engine gestartet",
+    "fr": "Moteur d'IA locale démarré"
+  },
+  "로컬 AI 엔진이 꺼져 있어요": {
+    "en": "The local AI engine is off",
+    "ja": "ローカル AI エンジンが停止しています",
+    "zh-CN": "本地 AI 引擎已关闭",
+    "es": "El motor de IA local está apagado",
+    "de": "Die lokale KI-Engine ist aus",
+    "fr": "Le moteur d'IA locale est arrêté"
+  },
+  "로컬 모델은 Claude Code 로 실행해요. 설정 › 에이전트에서 Claude 를 먼저 설치하세요(로그인·구독은 필요 없어요).": {
+    "en": "Local models run through Claude Code. Install Claude first in Settings › Agents (no sign-in or subscription needed).",
+    "ja": "ローカルモデルは Claude Code で実行します。先に 設定 › エージェント で Claude をインストールしてください(ログイン・サブスクリプション不要)。",
+    "zh-CN": "本地模型通过 Claude Code 运行。请先在 设置 › 代理 中安装 Claude(无需登录或订阅)。",
+    "es": "Los modelos locales se ejecutan con Claude Code. Instala Claude primero en Ajustes › Agentes (no hace falta iniciar sesión ni suscripción).",
+    "de": "Lokale Modelle laufen über Claude Code. Installiere zuerst Claude unter Einstellungen › Agenten (keine Anmeldung oder kein Abo nötig).",
+    "fr": "Les modèles locaux tournent via Claude Code. Installez d'abord Claude dans Réglages › Agents (sans connexion ni abonnement)."
+  },
+  "먼저 그 PC 에 워크스페이스를 하나 여세요": {
+    "en": "Open a workspace on that PC first",
+    "ja": "先にその PC でワークスペースを開いてください",
+    "zh-CN": "请先在那台 PC 上打开一个工作区",
+    "es": "Primero abre un espacio de trabajo en ese PC",
+    "de": "Öffne zuerst einen Workspace auf diesem PC",
+    "fr": "Ouvrez d'abord un espace de travail sur ce PC"
+  },
+  "메모리 부족": {
+    "en": "Not enough memory",
+    "ja": "メモリ不足",
+    "zh-CN": "内存不足",
+    "es": "Memoria insuficiente",
+    "de": "Zu wenig Speicher",
+    "fr": "Mémoire insuffisante"
+  },
+  "메모리에 올라감 · GPU {n}%": {
+    "en": "Loaded · GPU {n}%",
+    "ja": "メモリに読み込み済み · GPU {n}%",
+    "zh-CN": "已加载 · GPU {n}%",
+    "es": "Cargado · GPU {n}%",
+    "de": "Geladen · GPU {n}%",
+    "fr": "Chargé · GPU {n}%"
+  },
+  "메인 모델과 같게": {
+    "en": "Same as main model",
+    "ja": "メインモデルと同じ",
+    "zh-CN": "与主模型相同",
+    "es": "Igual que el principal",
+    "de": "Wie Hauptmodell",
+    "fr": "Comme le modèle principal"
+  },
+  "받기": {
+    "en": "Download",
+    "ja": "ダウンロード",
+    "zh-CN": "下载",
+    "es": "Descargar",
+    "de": "Laden",
+    "fr": "Télécharger"
+  },
+  "받기 실패: {e}": {
+    "en": "Download failed: {e}",
+    "ja": "ダウンロード失敗: {e}",
+    "zh-CN": "下载失败:{e}",
+    "es": "Error al descargar: {e}",
+    "de": "Download fehlgeschlagen: {e}",
+    "fr": "Échec du téléchargement : {e}"
+  },
+  "받는 중": {
+    "en": "Downloading",
+    "ja": "ダウンロード中",
+    "zh-CN": "下载中",
+    "es": "Descargando",
+    "de": "Lädt",
+    "fr": "Téléchargement"
+  },
+  "받은 모델": {
+    "en": "Downloaded models",
+    "ja": "ダウンロード済みモデル",
+    "zh-CN": "已下载的模型",
+    "es": "Modelos descargados",
+    "de": "Geladene Modelle",
+    "fr": "Modèles téléchargés"
+  },
+  "받음": {
+    "en": "Downloaded",
+    "ja": "ダウンロード済み",
+    "zh-CN": "已下载",
+    "es": "Descargado",
+    "de": "Geladen",
+    "fr": "Téléchargé"
+  },
+  "빠듯함 — 느릴 수 있어요": {
+    "en": "Tight — may be slow",
+    "ja": "ぎりぎり — 遅いかもしれません",
+    "zh-CN": "偏紧 — 可能较慢",
+    "es": "Justo — puede ir lento",
+    "de": "Knapp — evtl. langsam",
+    "fr": "Juste — peut être lent"
+  },
+  "상태 새로고침": {
+    "en": "Refresh status",
+    "ja": "状態を更新",
+    "zh-CN": "刷新状态",
+    "es": "Actualizar estado",
+    "de": "Status aktualisieren",
+    "fr": "Actualiser l'état"
+  },
+  "새 작업·채팅·터미널 추가에서 모델을 '(로컬)' 로 고르면 이 PC 의 모델로 Claude Code 가 돌아요. 원격 승인·알림·서브에이전트가 그대로 되고, 로그인·구독 없이 대화가 이 PC 밖으로 나가지 않아요.": {
+    "en": "Pick a '(로컬)' model in New task, Chat or Add terminal and Claude Code runs on this PC's model. Remote approvals, notifications and subagents keep working, with no sign-in or subscription, and the conversation never leaves this PC.",
+    "ja": "新しいタスク・チャット・ターミナル追加でモデルを「(로컬)」にすると、この PC のモデルで Claude Code が動きます。リモート承認・通知・サブエージェントはそのまま使え、ログインやサブスクリプションなしで会話はこの PC の外に出ません。",
+    "zh-CN": "在新任务、聊天或添加终端中选择“(로컬)”模型,Claude Code 就会使用这台 PC 上的模型运行。远程审批、通知和子代理照常可用,无需登录或订阅,对话不会离开这台 PC。",
+    "es": "Elige un modelo '(로컬)' en Nueva tarea, Chat o Añadir terminal y Claude Code usará el modelo de este PC. Las aprobaciones remotas, notificaciones y subagentes siguen funcionando, sin iniciar sesión ni suscripción, y la conversación no sale de este PC.",
+    "de": "Wähle in Neue Aufgabe, Chat oder Terminal hinzufügen ein „(로컬)“-Modell, dann läuft Claude Code mit dem Modell dieses PCs. Fernfreigaben, Benachrichtigungen und Subagenten funktionieren weiter, ohne Anmeldung oder Abo, und das Gespräch verlässt den PC nicht.",
+    "fr": "Choisissez un modèle « (로컬) » dans Nouvelle tâche, Chat ou Ajouter un terminal et Claude Code utilisera le modèle de ce PC. Approbations à distance, notifications et sous-agents restent disponibles, sans connexion ni abonnement, et la conversation ne quitte pas ce PC."
+  },
+  "새로 여는 로컬 터미널부터 이 모델을 써요": {
+    "en": "New local terminals will use this model",
+    "ja": "新しく開くローカルターミナルからこのモデルを使います",
+    "zh-CN": "新打开的本地终端将使用此模型",
+    "es": "Las nuevas terminales locales usarán este modelo",
+    "de": "Neue lokale Terminals nutzen dieses Modell",
+    "fr": "Les nouveaux terminaux locaux utiliseront ce modèle"
+  },
+  "서브에이전트 모델": {
+    "en": "Subagent model",
+    "ja": "サブエージェントのモデル",
+    "zh-CN": "子代理模型",
+    "es": "Modelo de subagentes",
+    "de": "Subagenten-Modell",
+    "fr": "Modèle des sous-agents"
+  },
+  "설치가 끝나면 이 화면으로 돌아와 새로고침하세요": {
+    "en": "When the install finishes, come back here and refresh",
+    "ja": "インストールが終わったらこの画面に戻って更新してください",
+    "zh-CN": "安装完成后请回到此页面并刷新",
+    "es": "Cuando termine la instalación, vuelve aquí y actualiza",
+    "de": "Wenn die Installation fertig ist, komm zurück und aktualisiere",
+    "fr": "Une fois l'installation terminée, revenez ici et actualisez"
+  },
+  "시험": {
+    "en": "Test",
+    "ja": "テスト",
+    "zh-CN": "测试",
+    "es": "Probar",
+    "de": "Testen",
+    "fr": "Tester"
+  },
+  "실행 설정": {
+    "en": "Run settings",
+    "ja": "実行設定",
+    "zh-CN": "运行设置",
+    "es": "Ajustes de ejecución",
+    "de": "Ausführung",
+    "fr": "Réglages d'exécution"
+  },
+  "아직 받은 모델이 없어요. 아래 추천 모델에서 받으세요.": {
+    "en": "No models yet. Download one from the recommended models below.",
+    "ja": "まだモデルがありません。下のおすすめモデルからダウンロードしてください。",
+    "zh-CN": "还没有模型。请从下方推荐模型中下载。",
+    "es": "Aún no hay modelos. Descarga uno de los recomendados abajo.",
+    "de": "Noch keine Modelle. Lade eins der empfohlenen Modelle unten.",
+    "fr": "Aucun modèle pour l'instant. Téléchargez-en un parmi les recommandés ci-dessous."
+  },
+  "엔진": {
+    "en": "Engine",
+    "ja": "エンジン",
+    "zh-CN": "引擎",
+    "es": "Motor",
+    "de": "Engine",
+    "fr": "Moteur"
+  },
+  "엔진을 새 설정으로 다시 켰어요": {
+    "en": "Restarted the engine with the new settings",
+    "ja": "新しい設定でエンジンを再起動しました",
+    "zh-CN": "已用新设置重启引擎",
+    "es": "Motor reiniciado con los nuevos ajustes",
+    "de": "Engine mit neuen Einstellungen neu gestartet",
+    "fr": "Moteur redémarré avec les nouveaux réglages"
+  },
+  "응답 확인 · 초당 {n}토큰 · 적재 {s}초": {
+    "en": "Responding · {n} tokens/s · loaded in {s}s",
+    "ja": "応答確認 · 毎秒 {n} トークン · 読み込み {s} 秒",
+    "zh-CN": "响应正常 · 每秒 {n} token · 加载 {s} 秒",
+    "es": "Responde · {n} tokens/s · carga {s} s",
+    "de": "Antwortet · {n} Token/s · geladen in {s} s",
+    "fr": "Répond · {n} jetons/s · chargé en {s} s"
+  },
+  "이 PC 메모리로는 부족해요": {
+    "en": "Not enough memory on this PC",
+    "ja": "この PC のメモリでは足りません",
+    "zh-CN": "这台 PC 的内存不足",
+    "es": "Este PC no tiene memoria suficiente",
+    "de": "Dieser PC hat zu wenig Speicher",
+    "fr": "Ce PC n'a pas assez de mémoire"
+  },
+  "이 PC 메모리에 맞는 모델": {
+    "en": "Models that fit this PC's memory",
+    "ja": "この PC のメモリに合うモデル",
+    "zh-CN": "适合这台 PC 内存的模型",
+    "es": "Modelos que caben en la memoria de este PC",
+    "de": "Modelle passend zum Speicher dieses PCs",
+    "fr": "Modèles adaptés à la mémoire de ce PC"
+  },
+  "이 PC 에 알맞음": {
+    "en": "Fits this PC",
+    "ja": "この PC に最適",
+    "zh-CN": "适合这台 PC",
+    "es": "Adecuado para este PC",
+    "de": "Passt zu diesem PC",
+    "fr": "Adapté à ce PC"
+  },
+  "이 PC 추천": {
+    "en": "Recommended for this PC",
+    "ja": "この PC におすすめ",
+    "zh-CN": "推荐给这台 PC",
+    "es": "Recomendado para este PC",
+    "de": "Empfohlen für diesen PC",
+    "fr": "Recommandé pour ce PC"
+  },
+  "이 기능은 아직 macOS·리눅스에서만 돼요": {
+    "en": "This feature only works on macOS and Linux for now",
+    "ja": "この機能は現在 macOS・Linux でのみ使えます",
+    "zh-CN": "此功能目前仅支持 macOS 和 Linux",
+    "es": "Por ahora solo funciona en macOS y Linux",
+    "de": "Diese Funktion geht vorerst nur unter macOS und Linux",
+    "fr": "Cette fonction ne marche pour l'instant que sur macOS et Linux"
+  },
+  "이 모델을 지울까요?": {
+    "en": "Delete this model?",
+    "ja": "このモデルを削除しますか?",
+    "zh-CN": "删除此模型?",
+    "es": "¿Eliminar este modelo?",
+    "de": "Dieses Modell löschen?",
+    "fr": "Supprimer ce modèle ?"
+  },
+  "저장 중": {
+    "en": "Saving",
+    "ja": "保存中",
+    "zh-CN": "保存中",
+    "es": "Guardando",
+    "de": "Speichert",
+    "fr": "Enregistrement"
+  },
+  "추천 모델": {
+    "en": "Recommended models",
+    "ja": "おすすめモデル",
+    "zh-CN": "推荐模型",
+    "es": "Modelos recomendados",
+    "de": "Empfohlene Modelle",
+    "fr": "Modèles recommandés"
+  },
+  "취소됨": {
+    "en": "Canceled",
+    "ja": "キャンセル済み",
+    "zh-CN": "已取消",
+    "es": "Cancelado",
+    "de": "Abgebrochen",
+    "fr": "Annulé"
+  },
+  "컨텍스트 길이": {
+    "en": "Context length",
+    "ja": "コンテキスト長",
+    "zh-CN": "上下文长度",
+    "es": "Longitud de contexto",
+    "de": "Kontextlänge",
+    "fr": "Longueur du contexte"
+  },
+  "코딩 특화. 32GB 기기에 알맞음": {
+    "en": "Coding-tuned. Good for 32GB machines",
+    "ja": "コーディング特化。32GB の機種に最適",
+    "zh-CN": "专注编程。适合 32GB 设备",
+    "es": "Especializado en programación. Ideal para 32 GB",
+    "de": "Auf Code spezialisiert. Passt zu 32-GB-Geräten",
+    "fr": "Spécialisé code. Idéal pour 32 Go"
+  },
+  "터미널에서 열기": {
+    "en": "Open in terminal",
+    "ja": "ターミナルで開く",
+    "zh-CN": "在终端中打开",
+    "es": "Abrir en terminal",
+    "de": "Im Terminal öffnen",
+    "fr": "Ouvrir dans un terminal"
+  },
+  "하지 못했어요": {
+    "en": "Couldn't do that",
+    "ja": "できませんでした",
+    "zh-CN": "无法完成",
+    "es": "No se pudo hacer",
+    "de": "Das ging nicht",
+    "fr": "Impossible"
+  },
+  "한 번에 기억하는 대화 길이예요. 길수록 메모리를 더 써요. 이 PC 기본값: {n}": {
+    "en": "How much conversation the model keeps in mind at once. Longer uses more memory. Default for this PC: {n}",
+    "ja": "一度に覚えておける会話の長さです。長いほどメモリを使います。この PC の既定値: {n}",
+    "zh-CN": "一次能记住的对话长度。越长占用内存越多。此 PC 默认值:{n}",
+    "es": "Cuánta conversación recuerda a la vez. Más largo usa más memoria. Predeterminado en este PC: {n}",
+    "de": "Wie viel Gespräch das Modell auf einmal behält. Länger braucht mehr Speicher. Standard für diesen PC: {n}",
+    "fr": "Quantité de conversation retenue à la fois. Plus long = plus de mémoire. Par défaut sur ce PC : {n}"
   }
 }

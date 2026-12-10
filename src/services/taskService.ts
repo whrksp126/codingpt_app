@@ -158,13 +158,13 @@ export const TASK_RPC_TIMEOUTS: Record<string, number> = {
   'task.notes.list': 15000, 'task.notes.save': 15000, 'task.notes.remove': 15000, 'task.skill.list': 20000, 'task.skill.get': 15000, 'task.skill.remove': 20000,
   'task.plugin.catalog': 35000, 'task.plugin.inspect': 30000, 'task.plugin.install': 30000, 'task.plugin.set': 20000, 'task.plugin.remove': 20000, 'task.plugin.list': 20000, 'task.plugin.data': 20000, 'task.plugin.file': 20000, 'task.plugin.storage': 15000,
   // 계정·사용 통계·정리(manage.js)
-  'task.acct.list': 25000, 'task.acct.add': 15000, 'task.acct.login': 30000, 'task.acct.select': 15000, 'task.acct.rename': 15000, 'task.acct.remove': 30000, 'task.usage.stats': 20000, 'task.clean.scan': 60000, 'task.clean.remove': 15000, 'task.clean.job': 15000, 'task.clean.store': 60000, 'task.res.list': 15000,
+  'task.acct.list': 25000, 'task.acct.add': 15000, 'task.acct.login': 30000, 'task.acct.select': 15000, 'task.acct.rename': 15000, 'task.acct.remove': 30000, 'task.usage.stats': 20000, 'task.clean.scan': 60000, 'task.clean.remove': 15000, 'task.clean.job': 15000, 'task.clean.store': 60000, 'task.res.list': 15000, 'task.llm.status': 20000, 'task.llm.install': 30000, 'task.llm.start': 20000, 'task.llm.stop': 15000, 'task.llm.pull': 25000, 'task.llm.cancel': 15000, 'task.llm.remove': 40000, 'task.llm.test': 240000, 'task.llm.config': 25000,
 };
 const CLIENT_MARGIN_MS = 5000;
 
 /** 읽기 메서드 — 실패 시 1회 재시도가 허용된다(설계 §3.2). 변이는 절대 자동 재시도하지 않는다. */
 export const TASK_READ_METHODS = new Set([
-  'task.outside.status', 'task.ssh.list', 'task.ssh.op', 'task.notes.list', 'task.skill.list', 'task.skill.get', 'task.plugin.catalog', 'task.plugin.list', 'task.plugin.data', 'task.acct.list', 'task.usage.stats', 'task.clean.scan', 'task.clean.job', 'task.res.list', 'task.list', 'task.get', 'task.diff', 'task.sources', 'task.setup.get', 'task.run.log', 'task.quick.list', 'task.linear.status', 'task.linear.detail', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
+  'task.llm.status', 'task.outside.status', 'task.ssh.list', 'task.ssh.op', 'task.notes.list', 'task.skill.list', 'task.skill.get', 'task.plugin.catalog', 'task.plugin.list', 'task.plugin.data', 'task.acct.list', 'task.usage.stats', 'task.clean.scan', 'task.clean.job', 'task.res.list', 'task.list', 'task.get', 'task.diff', 'task.sources', 'task.setup.get', 'task.run.log', 'task.quick.list', 'task.linear.status', 'task.linear.detail', 'git.status', 'git.files', 'git.pr.status', 'git.branches', 'git.gh.status',
   'git.repo.state', 'git.repo.diff', 'git.repo.log', 'git.repo.commit.show', 'git.repo.branches', 'git.repo.stashes', 'git.repo.blob', 'git.repo.op', 'git.repo.pr', 'git.repo.pr.check', 'git.repo.agentText', 'git.note.list', 'git.note.text',
 ]);
 

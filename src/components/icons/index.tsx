@@ -18,6 +18,7 @@ import {
   Bell as LBell,
   Bot as LBot,
   Briefcase as LBriefcase,
+  Cpu as LCpu,
   Camera as LCamera,
   Check as LCheck,
   ChevronDown as LChevronDown,
@@ -263,6 +264,7 @@ export const PushPin = wrap(LPin, true);
 export const Question = wrap(LCircleQuestionMark);
 export const Receipt = wrap(LReceipt);
 export const Robot = wrap(LBot);
+export const Cpu = wrap(LCpu);
 export const Rocket = wrap(LRocket);
 export const RocketLaunch = wrap(LRocket);
 export const Scissors = wrap(LScissors);
