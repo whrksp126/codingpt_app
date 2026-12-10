@@ -29,8 +29,8 @@ export default function AddTerminalMenu({ visible, host, onClose, onPick }: {
   visible: boolean;
   host?: number | null;
   onClose: () => void;
-  /** agentId=null → 그냥 새 터미널 */
-  onPick: (agentId: string | null) => void;
+  /** agentId=null → 그냥 새 터미널 · args = 실행 인자(로컬 모델이면 `--model 'local:<태그>'`) */
+  onPick: (agentId: string | null, args?: string[]) => void;
 }) {
   const [agents, setAgents] = useState<DaemonAgent[] | null>(null);
 
@@ -63,14 +63,24 @@ export default function AddTerminalMenu({ visible, host, onClose, onPick }: {
           />
           {agents === null ? (
             <View style={{ paddingVertical: 10, alignItems: 'center' }}><ActivityIndicator color={C.text3} size="small" /></View>
-          ) : agents.map((a) => (
-            <MenuRow
-              key={a.id}
-              icon={<AgentLogo brand={a.id} size={18} />}
-              label={a.name}
-              onPress={() => { onClose(); onPick(a.id); }}
-            />
-          ))}
+          ) : agents.flatMap((a) => a.id === 'local'
+            // 로컬 모델 — 그 PC 에 받아 둔 모델마다 한 줄(Ollama 로고 + 모델 이름). 데몬이 claude + 로컬 접속으로 띄운다.
+            ? (a.models || []).filter((m) => typeof m.id === 'string' && m.id.startsWith('local:')).map((m) => (
+              <MenuRow
+                key={m.id}
+                icon={<AgentLogo brand="local" size={18} />}
+                label={`${m.label} · ${i18n.t('로컬')}`}
+                onPress={() => { onClose(); onPick('local', ['--model', `'${m.id}'`]); }}
+              />
+            ))
+            : [(
+              <MenuRow
+                key={a.id}
+                icon={<AgentLogo brand={a.id} size={18} />}
+                label={a.name}
+                onPress={() => { onClose(); onPick(a.id); }}
+              />
+            )])}
         </Animated.View>
       </Pressable>
     </Modal>

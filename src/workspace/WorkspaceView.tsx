@@ -996,7 +996,7 @@ export default function WorkspaceView() {
         visible={addMenu}
         host={ws && S.isLocal(ws) ? ws.hostDeviceId ?? null : null}
         onClose={() => setAddMenu(false)}
-        onPick={(agentId) => smartAdd('terminal', agentId || undefined)}
+        onPick={(agentId, args) => smartAdd('terminal', agentId || undefined, undefined, args)}
       />
       {ws ? (
         <>

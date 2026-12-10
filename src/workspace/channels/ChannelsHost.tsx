@@ -5,6 +5,7 @@
 //  · 새 봇 시트: 얼굴 버튼 + 제목형 이름 + 목적 + 실행 위치 드롭다운 3줄 + [템플릿][만들기]. 템플릿은 갤러리 시트.
 // 색 규율: 상태 신호(결정 필요=주황, 오류=빨강, 해결=초록)만 색. 나머지는 무채색 명암.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import daemonService, { type DaemonAgent } from '../../services/daemonService';
 import { View, Text, ScrollView, TextInput, KeyboardAvoidingView, Platform, Linking, RefreshControl, Keyboard, AppState } from 'react-native';
 import ReAnimated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -630,12 +631,32 @@ function NameHead({ avatar, name, onName, onPicture, autoFocus }: { avatar: stri
     </View>
   );
 }
-function useRunsOn(init: { deviceId: number | null; cwd: string | null; mode: AgentMode }) {
+const BOT_AGENTS = ['claude', 'codex', 'local'];
+const botAgentLabel = (a: string) => (a === 'local' ? t('로컬 모델') : a === 'codex' ? 'Codex' : 'Claude');
+function useRunsOn(init: { deviceId: number | null; cwd: string | null; mode: AgentMode; agent?: string; model?: string | null }) {
   const S = useWorkspaceShell();
   const pcs = S.pcDevices().filter((d: any) => d.runnerKind !== 'cloud');
   const [deviceId, setDeviceId] = useState<number | null>(init.deviceId);
   const [cwd, setCwd] = useState<string | null>(init.cwd);
   const [mode, setMode] = useState<AgentMode>(init.mode);
+  // 어떤 AI 로 일할지 — 그 PC 에 있는 것 중에서(Claude·Codex·로컬 모델 › 받아 둔 모델)
+  const [agent, setAgent] = useState<string>(init.agent || 'claude');
+  const [model, setModel] = useState<string | null>(init.model || null);
+  const [agList, setAgList] = useState<DaemonAgent[] | null>(null);
+  useEffect(() => {
+    if (!deviceId) { setAgList(null); return; }
+    let alive = true;
+    daemonService.listAgents(deviceId, false).then((r) => { if (alive) setAgList(r.agents.filter((a) => a.installed && BOT_AGENTS.includes(a.id))); }).catch(() => { if (alive) setAgList(null); });
+    return () => { alive = false; };
+  }, [deviceId]);
+  const agOpts = (agList && agList.length ? agList.map((a) => a.id) : BOT_AGENTS).map((v) => ({ v, label: botAgentLabel(v) }));
+  if (!agOpts.some((o) => o.v === agent)) agOpts.unshift({ v: agent, label: botAgentLabel(agent) });
+  const agModels = ((agList || []).find((a) => a.id === agent)?.models) || [];
+  const modelOpts: { v: string | null; label: string; sub?: string }[] = [...(agent === 'local' ? [] : [{ v: null, label: t('기본 모델') }]),
+    ...(model && !agModels.some((m) => m.id === model) ? [{ v: model, label: model.replace(/^local:/, '').replace(/:latest$/, '') }] : []),
+    ...agModels.map((m) => ({ v: m.id as string | null, label: m.label, sub: m.hint }))];
+  //  로컬 모델은 '기본' 이 없다 — 받아 둔 첫 모델을 미리 고른다
+  useEffect(() => { if (agent === 'local' && !model && agModels[0]) setModel(agModels[0].id); }, [agent, agList]); // eslint-disable-line react-hooks/exhaustive-deps
   const folders = useMemo(() => (deviceId ? S.workspacesForDevice(String(deviceId)) : [])
     .filter((w: any) => w.localPath && !/(^|\/)\.codingpt\//.test(w.localPath))
     .map((w: any) => ({ cwd: String(w.localPath), name: S.wsDisplayName(w) as string }))
@@ -656,9 +677,11 @@ function useRunsOn(init: { deviceId: number | null; cwd: string | null; mode: Ag
           ...pcs.map((d: any) => ({ v: Number(d.id), label: String(d.name), sub: d.online ? t('연결됨') : t('꺼져 있음') }))]} />
       <SelectRow<string | null> label={t('폴더')} value={cur} disabled={!deviceId} onChange={setCwd} options={folderOpts} />
       <SelectRow<string> label={t('권한')} value={mode} disabled={!deviceId} onChange={(v) => setMode(v as AgentMode)} options={MODE_OPTS.map((o) => ({ v: o.v, label: t(o.label), sub: t(o.sub) }))} />
+      <SelectRow<string> label={t('에이전트')} value={agent} disabled={!deviceId} onChange={(v) => { setAgent(v); setModel(null); }} options={agOpts} />
+      {modelOpts.length ? <SelectRow<string | null> label={t('모델')} value={model} disabled={!deviceId} onChange={setModel} options={modelOpts} /> : null}
     </View>
   );
-  return { deviceId, cwd: deviceId ? cur : null, mode, node };
+  return { deviceId, cwd: deviceId ? cur : null, mode, agent, model, node };
 }
 
 function CreateSheet({ tpl, onClose, onCreated, onTemplates, say }: { tpl: BotTemplate | null; onClose: () => void; onCreated: (c: Channel) => void; onTemplates: () => void; say: (m: string) => void }) {
@@ -678,7 +701,7 @@ function CreateSheet({ tpl, onClose, onCreated, onTemplates, say }: { tpl: BotTe
     setBusy(true);
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (_) { return undefined; } })();
     try {
-      const r = await api.createBot({ name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: cwdToWire(runs.cwd), agentMode: runs.mode, ...(tpl ? { template: tpl.id, tz } : {}) } as any);
+      const r = await api.createBot({ name: name.trim(), description: purpose.trim() || null, avatar, deviceId: runs.deviceId, cwd: cwdToWire(runs.cwd), agentMode: runs.mode, ...(runs.deviceId ? { agent: runs.agent, agentModel: runs.model } : {}), ...(tpl ? { template: tpl.id, tz } : {}) } as any);
       putChannel(r.channel); setVisible(false); setTimeout(() => onCreated(r.channel), 220);
     } catch (e: any) { say(errText(e)); } finally { setBusy(false); }
   };
@@ -746,7 +769,7 @@ function SettingsSheet({ ch, onClose, say }: { ch: Channel | null; onClose: () =
   const [soul, setSoul] = useState(ch?.soul || '');
   const [memory, setMemory] = useState(ch?.memory || '');
   const [busy, setBusy] = useState(false);
-  const runs = useRunsOn({ deviceId: ch?.deviceId ?? null, cwd: ch?.cwd ?? null, mode: (ch?.agentMode as AgentMode) || 'default' });
+  const runs = useRunsOn({ deviceId: ch?.deviceId ?? null, cwd: ch?.cwd ?? null, mode: (ch?.agentMode as AgentMode) || 'default', agent: ch?.agent || 'claude', model: ch?.agentModel ?? null });
   const close = () => { setVisible(false); setTimeout(onClose, 220); };
   if (!ch) return null;
   const save = async () => {
@@ -755,6 +778,7 @@ function SettingsSheet({ ch, onClose, say }: { ch: Channel | null; onClose: () =
     try {
       const r = await api.updateBot(ch.id, {
         name: name.trim(), description: purpose.trim() || null, avatar, agentMode: runs.mode,
+        ...(runs.deviceId ? { agent: runs.agent, agentModel: runs.model } : {}),
         //  실행 위치는 바뀌었을 때만 보낸다 — 이어 가던 대화를 괜히 끊지 않고, 연결이 바뀐 PC 때문에 다른 값 저장이 막히지 않는다
         ...(runs.deviceId !== ch.deviceId || !sameCwd(runs.cwd, ch.cwd) ? { deviceId: runs.deviceId, cwd: cwdToWire(runs.cwd) } : {}),
         useWorktree: worktree, muted, soul: soul.trim() || null, memory: memory.trim() || null,

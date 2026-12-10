@@ -69,7 +69,14 @@ function eventText(f: BotAutomation['filter']): string {
 export function runsOnText(ch: Channel, deviceName: (id: number) => string | null): string {
   if (!ch.deviceId || !ch.cwd) return t('일할 곳을 정하지 않았어요');
   const mode = MODE_OPTS.find((m) => m.v === ch.agentMode) || MODE_OPTS[0];
-  return [deviceName(ch.deviceId) || t('연결이 끊긴 PC'), ch.cwd.split('/').pop(), 'Claude', t(mode.label)].join(' · ');
+  return [deviceName(ch.deviceId) || t('연결이 끊긴 PC'), ch.cwd.split('/').pop(), botAgentText(ch), t(mode.label)].join(' · ');
+}
+/** 봇이 쓰는 AI — 'Claude' · 'Codex · gpt-5.5' · '로컬 모델 · qwen4' */
+function botAgentText(ch: Channel): string {
+  const a = ch.agent || 'claude';
+  const nm = a === 'local' ? t('로컬 모델') : a === 'codex' ? 'Codex' : 'Claude';
+  const md = ch.agentModel ? String(ch.agentModel).replace(/^local:/, '').replace(/:latest$/, '') : '';
+  return md ? `${nm} · ${md}` : nm;
 }
 
 // ── 얼굴 ─────────────────────────────────────────────────────────────────────

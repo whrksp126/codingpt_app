@@ -10,6 +10,7 @@ import * as i18n from '../../i18n/index.ts';
 import { useWorkspaceShell } from '../../contexts/WorkspaceShellContext';
 import { hostSupportsComputer } from '../../services/automationService';
 import AgentLogo from '../AgentLogo';
+import daemonService, { type DaemonAgent } from '../../services/daemonService';
 import { CheckRow, Seg, inputStyle } from '../start/StartFields';
 import { openTasksDashboard, openTaskTerminal } from '../tasks/tasksUi';
 import { useAuto, autosOf, loadAutos, closeAuto, openAuto, call, type Auto, type AutoRun } from './autoApi';
@@ -80,7 +81,7 @@ function AutoCards({ host }: { host: number }) {
         <View key={a.id} style={{ borderWidth: 1, borderColor: C.border, borderRadius: v2.radius.md, padding: 12, gap: 4, opacity: a.enabled ? 1 : 0.6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <PressableRow onPress={() => openAuto(host, a.id)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 36, gap: 8 }}>
-              <AgentLogo brand={a.agent} size={16} /><Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: 15, fontWeight: '600' }}>{a.name}</Text><ChevronRight size={16} color={C.textDim} />
+              <AgentLogo brand={/^local:/.test(String(a.model || '')) ? 'local' : a.agent} size={16} /><Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: 15, fontWeight: '600' }}>{a.name}</Text><ChevronRight size={16} color={C.textDim} />
             </PressableRow>
             <Toggle value={a.enabled} onValueChange={(v: boolean) => { void toggle(a, v); }} accessibilityLabel={t('켜기')} />
           </View>
@@ -149,7 +150,7 @@ export default function AutoHost() {
               {a.offReason === 'failures' ? <Text style={{ color: C.text2, fontSize: 13 }}>{t('5번 잇달아 실패해서 꺼졌어요. 원인을 고친 뒤 다시 켜 주세요.')}</Text> : null}
               <Button variant="primary" label={t('지금 실행')} busy={busy} disabled={a.live} onPress={() => { void act('auto.runNow', { id: a.id }); }} />
               <View style={{ gap: 8 }}>
-                <M l="일정" v={`${scheduleText(a.schedule.cron, t)} (${a.schedule.tz})`} /><M l="다음 실행" v={a.enabled && a.nextRunAt ? when(a.nextRunAt) : t('꺼짐')} /><M l="에이전트" v={a.agent + (a.model ? ` · ${a.model}` : '')} /><M l="워크스페이스" v={a.workspaceName} />
+                <M l="일정" v={`${scheduleText(a.schedule.cron, t)} (${a.schedule.tz})`} /><M l="다음 실행" v={a.enabled && a.nextRunAt ? when(a.nextRunAt) : t('꺼짐')} /><M l="에이전트" v={/^local:/.test(String(a.model || '')) ? `${t('로컬 모델')} · ${String(a.model).replace(/^local:/, '')}` : a.agent + (a.model ? ` · ${a.model}` : '')} /><M l="워크스페이스" v={a.workspaceName} />
                 <M l="실행 위치" v={t(a.mode === 'new' ? '매번 새 작업 폴더' : '이 폴더에서') + (a.mode === 'new' && a.base ? ` · ${a.base}` : '')} />{a.mode === 'existing' ? <M l="세션" v={t(a.reuse ? '살아 있으면 이어서' : '매번 새로')} /> : null}
                 <M l="놓친 실행" v={a.graceMin ? t('{n}분까지', { n: a.graceMin }) : t('바로 건너뜀')} /><M l="검사 명령" v={a.precheck ? a.precheck.command : t('없음')} /><M l="Computer Use" v={t(a.computer ? '허용' : '안 씀')} />
               </View>
@@ -190,7 +191,21 @@ function Field({ label, ...p }: { label: string } & React.ComponentProps<typeof 
 function Editor({ host, a, onDone }: { host: number; a: Auto | null; onDone: (x: Auto) => void }) {
   const C = v2.colors; const S = useWorkspaceShell();
   const wss = S.workspaces.filter((w: any) => Number(w.hostDeviceId) === host && w.localPath && !isSeat(w.localPath)).map((w: any) => ({ id: String(w.id), localPath: w.localPath as string, name: S.wsDisplayName(w) }));
-  const [d, setD] = useState<any>(() => draftOf(a, null, wss.find((w) => w.id === String(S.activeWsId)) || wss[0], autosOf(host).tz));
+  const [d, setD] = useState<any>(() => {
+    const x = draftOf(a, null, wss.find((w) => w.id === String(S.activeWsId)) || wss[0], autosOf(host).tz);
+    // 로컬 모델 자동화는 claude + local:… 로 저장돼 있다 — 편집 화면에서는 '로컬 모델' 로 보인다(저장 시 데몬이 되돌린다).
+    return x.agent === 'claude' && /^local:/.test(String(x.model || '')) ? { ...x, agent: 'local' } : x;
+  });
+  // 그 PC 의 에이전트·모델 목록(Claude·Codex·Gemini·로컬 모델)
+  const [agList, setAgList] = useState<DaemonAgent[] | null>(null);
+  useEffect(() => { let on = true; daemonService.listAgents(host, false).then((r) => { if (on) setAgList(r.agents.filter((x) => x.installed && ['claude', 'codex', 'gemini', 'local'].includes(x.id))); }).catch(() => {}); return () => { on = false; }; }, [host]);
+  const agName = (v: string) => (v === 'local' ? t('로컬 모델') : v === 'codex' ? 'Codex' : v === 'gemini' ? 'Gemini' : 'Claude');
+  const agItems: [string, string][] = (agList && agList.length ? agList.map((x) => x.id) : ['claude', 'codex', 'gemini']).map((v) => [v, agName(v)]);
+  if (!agItems.some(([v]) => v === d.agent)) agItems.unshift([d.agent, agName(d.agent)]);
+  const agModels = ((agList || []).find((x) => x.id === d.agent)?.models) || [];
+  const modelItems: [string, string][] = [...(d.agent === 'local' ? [] : [['', t('기본 모델')] as [string, string]]),
+    ...(d.model && !agModels.some((m) => m.id === d.model) ? [[d.model, String(d.model).replace(/^local:/, '')] as [string, string]] : []),
+    ...agModels.map((m) => [m.id, m.label] as [string, string])];
   const [more, setMore] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [next, setNext] = useState('');
   const op = useRef('app-' + Math.random().toString(36).slice(2)).current;
   const up = (p: any) => setD((x: any) => ({ ...x, ...p }));
@@ -212,7 +227,8 @@ function Editor({ host, a, onDone }: { host: number; a: Auto | null; onDone: (x:
       <Field label="이름" value={d.name} onChangeText={(name) => up({ name })} maxLength={200} />
       <Field label="시킬 일" value={d.prompt} onChangeText={(prompt) => up({ prompt })} multiline style={{ minHeight: 120, maxHeight: 260, textAlignVertical: 'top' }} />
       <Pick label="워크스페이스" value={d.repo} items={[...(d.repo && !wss.some((w) => w.localPath === d.repo) ? [[d.repo, d.workspaceName] as [string, string]] : []), ...wss.map((w) => [w.localPath, w.name] as [string, string])]} onChange={(v) => { const w = wss.find((x) => x.localPath === v); up({ repo: v, ...(w ? { workspaceId: w.id, workspaceName: w.name } : {}) }); }} />
-      <Seg items={[['claude', 'Claude'], ['codex', 'Codex'], ['gemini', 'Gemini']]} value={d.agent} onChange={(agent) => up({ agent })} />
+      <Seg items={agItems} value={d.agent} onChange={(agent) => { const ms = ((agList || []).find((x) => x.id === agent)?.models) || []; up({ agent, model: agent === 'local' && ms[0] ? ms[0].id : '' }); }} />
+      {agModels.length ? <Pick label="모델" value={d.model || (d.agent === 'local' && agModels[0] ? agModels[0].id : '')} items={modelItems} onChange={(model) => up({ model })} /> : null}
       <Pick label="일정" value={d.preset} items={PRESETS.map(([v, n]: any) => [v, t(n)])} onChange={(preset) => up({ preset })} />
       {d.preset === 'weekly' ? <Pick label="요일" value={d.day} items={DAYS.map((x: string, i: number) => [i, t(x + '요일')])} onChange={(day) => up({ day })} /> : null}
       {d.preset === 'custom' ? <Field label="cron (분 시 일 월 요일)" value={d.custom} onChangeText={(custom) => up({ custom })} autoCapitalize="none" autoCorrect={false} style={{ fontFamily: v2.font.mono }} />
@@ -222,7 +238,7 @@ function Editor({ host, a, onDone }: { host: number; a: Auto | null; onDone: (x:
       <Pick label="실행 위치" value={d.mode} items={[['new', t('매번 새 작업 폴더')], ['existing', t('이 폴더에서')]]} onChange={(mode) => up({ mode })} />
       <PressableRow onPress={() => setMore(!more)} style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color: C.text2, fontSize: 13 }}>{t(more ? '더 적은 설정 접기' : '더 많은 설정')}</Text></PressableRow>
       {more ? <>
-        <Field label="모델(비우면 기본값)" value={d.model} onChangeText={(model) => up({ model })} autoCapitalize="none" />
+        {!agModels.length ? <Field label="모델(비우면 기본값)" value={d.model} onChangeText={(model) => up({ model })} autoCapitalize="none" /> : null}
         {d.mode === 'new' ? <><Field label="시작 브랜치(비우면 현재 브랜치)" value={d.base} onChangeText={(base) => up({ base })} autoCapitalize="none" /><Pick label="셋업 스크립트" value={d.setup} items={[['auto', t('허락한 것만 실행')], ['skip', t('실행 안 함')]]} onChange={(setup) => up({ setup })} /></>
           : <CheckRow label={t('세션이 살아 있으면 이어서')} on={d.reuse} onPress={() => up({ reuse: !d.reuse })} />}
         <Pick label="놓친 실행을 따라잡는 시간" value={d.graceMin} items={GRACE.map(([v, n]: any) => [v, t(n)])} onChange={(graceMin) => up({ graceMin })} />

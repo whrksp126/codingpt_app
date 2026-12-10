@@ -38,7 +38,7 @@ export default function AgentsCard({ host }: { host?: number | null }) {
   const load = useCallback(async (refresh?: boolean) => {
     try {
       const r = await daemonService.listAgents(host ?? null, !!refresh);
-      setAgents(r.agents);
+      setAgents(r.agents.filter((a) => a.id !== 'local'));   // 로컬 모델은 설치할 CLI 가 아니다(설정 › 로컬 AI)
       setErr(null);
     } catch (e: any) {
       // 빈 목록으로 뭉개지 않는다 — 오프라인/구 데몬을 그대로 말한다.
@@ -52,7 +52,7 @@ export default function AgentsCard({ host }: { host?: number | null }) {
     setBusy(a.id);
     try {
       const r = await daemonService.wireAgent(a.id, on, host ?? null);
-      setAgents(r.agents);
+      setAgents(r.agents.filter((a) => a.id !== 'local'));   // 로컬 모델은 설치할 CLI 가 아니다(설정 › 로컬 AI)
     } catch (e: any) {
       setErr(String(e?.message || e));
       void load();                       // 실패 시 서버 상태로 되돌린다(켠 척 금지)

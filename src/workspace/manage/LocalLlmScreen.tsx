@@ -1,6 +1,7 @@
 // LocalLlmScreen — 설정 › 로컬 AI(작업 #36). 그 PC 의 로컬 모델(Ollama)로 Claude Code 를 돌린다.
 //  정본은 그 PC 의 데몬(local-llm.js, task.llm.*). 판정은 localLlmModel.ts(PC local-llm-model.js 와 한 벌).
-//  폰에서도 모델 받기·기본 모델 고르기·시험까지 된다 — 받은 모델은 새 작업·채팅의 모델 목록에 '(로컬)' 로 나온다.
+//  폰에서도 모델 받기·시험·지우기가 된다 — 받은 모델은 터미널·채팅·작업·봇·자동화의 에이전트 '로컬 모델' 아래에 나온다.
+import AgentLogo from '../AgentLogo';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { v2 } from '../../theme/v2Tokens';
@@ -82,7 +83,6 @@ export default function LocalLlmScreen({ host, wss, goTerm, activeWs }: Props) {
         <>
           <H s={t('받은 모델')} />
           {!r.models.length ? <Note s={t('아직 받은 모델이 없어요. 아래 추천 모델에서 받으세요.')} /> : r.models.map((m: any) => {
-            const main = r.config.mainModel === m.tag;
             const ld = r.loaded.find((x: any) => x.tag === m.tag);
             const desc = [fmtGB(m.sizeGB), m.params, t(FIT_TEXT[m.fit]), ld ? t('메모리에 올라감 · GPU {n}%', { n: ld.gpuPct ?? '?' }) : null].filter(Boolean).join(' · ');
             const menu = () => Alert.alert(modelLabel(m.tag, r.catalog), undefined, [
@@ -92,10 +92,10 @@ export default function LocalLlmScreen({ host, wss, goTerm, activeWs }: Props) {
             ]);
             return (
               <View key={m.tag} style={{ borderTopWidth: 1, borderTopColor: C.border }}>
-                <PressableRow disabled={!!busy} onPress={() => { if (!main) void act('main', 'task.llm.config', { mainModel: m.tag }); }} onLongPress={menu} minHeight={56} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }} accessibilityRole="radio" selected={main}>
-                  <View style={{ width: 18, height: 18, borderRadius: 9, borderWidth: main ? 5 : 1.5, borderColor: main ? C.text : C.text3 }} />
+                <PressableRow disabled={!!busy} onPress={menu} onLongPress={menu} minHeight={56} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <AgentLogo brand="local" size={20} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: C.text, fontSize: 15 }}>{modelLabel(m.tag, r.catalog)}{main ? <Text style={{ color: C.text3, fontSize: 12 }}>{'  ' + t('기본')}</Text> : null}</Text>
+                    <Text style={{ color: C.text, fontSize: 15 }}>{modelLabel(m.tag, r.catalog)}</Text>
                     <Text numberOfLines={2} style={{ color: C.text3, fontSize: 12 }}>{desc}</Text>
                   </View>
                   {busy === 'test:' + m.tag ? <ActivityIndicator color={C.text3} /> : <Button size="sm" variant="ghost" label="⋯" accessibilityLabel={t('더 보기')} onPress={menu} />}
@@ -146,16 +146,13 @@ export default function LocalLlmScreen({ host, wss, goTerm, activeWs }: Props) {
       {r.models.length ? (
         <>
           <H s={t('실행 설정')} />
-          <Text style={{ color: C.text, fontSize: 14 }}>{t('서브에이전트 모델')}</Text>
-          <Note s={t('Claude 가 일을 나눠 맡기는 서브에이전트가 쓸 모델이에요. 메모리가 넉넉하지 않으면 메인과 같게 두세요.')} />
-          <Seg items={[['', t('메인 모델과 같게')], ...r.models.map((m: any) => [m.tag, modelLabel(m.tag, r.catalog)] as [string, string])]} value={r.config.subModel || ''} onChange={(v) => { void act('sub', 'task.llm.config', { subModel: v || null }); }} />
-          <Text style={{ color: C.text, fontSize: 14, marginTop: 8 }}>{t('컨텍스트 길이')}</Text>
+          <Text style={{ color: C.text, fontSize: 14 }}>{t('컨텍스트 길이')}</Text>
           <Note s={t('한 번에 기억하는 대화 길이예요. 길수록 메모리를 더 써요. 이 PC 기본값: {n}', { n: ctxLabel(r.config.contextDefault) })} />
           <Seg items={r.config.contextChoices.map((n: number) => [n, ctxLabel(n)] as [number, string])} value={r.config.contextLength} onChange={(v) => { void act('ctx', 'task.llm.config', { contextLength: v }); }} />
         </>
       ) : null}
 
-      <Note s={t("새 작업·채팅·터미널 추가에서 모델을 '(로컬)' 로 고르면 이 PC 의 모델로 Claude Code 가 돌아요. 원격 승인·알림·서브에이전트가 그대로 되고, 로그인·구독 없이 대화가 이 PC 밖으로 나가지 않아요.")} />
+      <Note s={t("터미널·채팅·작업·봇·자동화에서 에이전트를 '로컬 모델' 로 고르고 받아 둔 모델 중 하나를 고르면, 그 자리만 이 PC 의 모델로 돌아요(서브에이전트도 같은 모델). 원격 승인·알림이 그대로 되고, 로그인·구독 없이 대화가 이 PC 밖으로 나가지 않아요.")} />
       <Button size="sm" variant="ghost" label={t('상태 새로고침')} style={{ alignSelf: 'flex-start' }} onPress={() => { void load(); }} />
     </View>
   );

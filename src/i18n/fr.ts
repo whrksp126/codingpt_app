@@ -1629,6 +1629,8 @@ const CATALOG: Record<string, string> = {
   "상태 새로고침": "Actualiser l'état",
   "새 작업·채팅·터미널 추가에서 모델을 '(로컬)' 로 고르면 이 PC 의 모델로 Claude Code 가 돌아요. 원격 승인·알림·서브에이전트가 그대로 되고, 로그인·구독 없이 대화가 이 PC 밖으로 나가지 않아요.": "Choisissez un modèle « (로컬) » dans Nouvelle tâche, Chat ou Ajouter un terminal et Claude Code utilisera le modèle de ce PC. Approbations à distance, notifications et sous-agents restent disponibles, sans connexion ni abonnement, et la conversation ne quitte pas ce PC.",
   "새로 여는 로컬 터미널부터 이 모델을 써요": "Les nouveaux terminaux locaux utiliseront ce modèle",
+  "로컬 모델": "Modèle local",
+  "터미널·채팅·작업·봇·자동화에서 에이전트를 '로컬 모델' 로 고르고 받아 둔 모델 중 하나를 고르면, 그 자리만 이 PC 의 모델로 돌아요(서브에이전트도 같은 모델). 원격 승인·알림이 그대로 되고, 로그인·구독 없이 대화가 이 PC 밖으로 나가지 않아요.": "Choisissez « Modèle local » comme agent dans un terminal, un chat, une tâche, un bot ou une automatisation, puis l’un des modèles téléchargés : seule cette session utilise le modèle de ce PC (les sous-agents utilisent le même modèle). Les approbations à distance et les notifications fonctionnent comme d’habitude, et les conversations ne quittent jamais ce PC, sans connexion ni abonnement.",
   "서브에이전트 모델": "Modèle des sous-agents",
   "설치가 끝나면 이 화면으로 돌아와 새로고침하세요": "Une fois l'installation terminée, revenez ici et actualisez",
   "시험": "Tester",

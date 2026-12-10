@@ -380,6 +380,11 @@ export interface DaemonAgent {
   wirable: boolean;
   wired: boolean;
   decided: boolean;
+  /** 그 CLI 가 아는 모델(agent-models.js) · 로컬 모델 항목(id 'local')이면 `local:<태그>` 목록 */
+  models?: { id: string; label: string; hint?: string }[];
+  defaultModel?: string | null;
+  /** 'claude' = 실체가 claude 인 가상 항목(로컬 모델) */
+  runAs?: string;
 }
 type AgentsReply = { agents: DaemonAgent[]; onboardedAt: string | null };
 

@@ -15,6 +15,7 @@ export function agentDisplayName(agent: string | null | undefined): string {
   if (s === 'claude') return 'Claude';
   if (s === 'codex') return 'Codex';
   if (s === 'gemini') return 'Gemini';
+  if (s === 'local') return '로컬 모델';
   return '';
 }
 

@@ -16807,5 +16807,21 @@
     "es": "Cuánta conversación recuerda a la vez. Más largo usa más memoria. Predeterminado en este PC: {n}",
     "de": "Wie viel Gespräch das Modell auf einmal behält. Länger braucht mehr Speicher. Standard für diesen PC: {n}",
     "fr": "Quantité de conversation retenue à la fois. Plus long = plus de mémoire. Par défaut sur ce PC : {n}"
+  },
+  "로컬 모델": {
+    "en": "Local model",
+    "ja": "ローカルモデル",
+    "zh-CN": "本地模型",
+    "es": "Modelo local",
+    "de": "Lokales Modell",
+    "fr": "Modèle local"
+  },
+  "터미널·채팅·작업·봇·자동화에서 에이전트를 '로컬 모델' 로 고르고 받아 둔 모델 중 하나를 고르면, 그 자리만 이 PC 의 모델로 돌아요(서브에이전트도 같은 모델). 원격 승인·알림이 그대로 되고, 로그인·구독 없이 대화가 이 PC 밖으로 나가지 않아요.": {
+    "en": "Pick 'Local model' as the agent in a terminal, chat, task, bot or automation and choose one of the models you downloaded — only that session runs on this PC's model (sub-agents use the same model). Remote approvals and notifications work as usual, and conversations never leave this PC — no sign-in or subscription needed.",
+    "ja": "ターミナル・チャット・タスク・ボット・自動化でエージェントを「ローカルモデル」にし、ダウンロード済みのモデルを選ぶと、その場だけこの PC のモデルで動きます(サブエージェントも同じモデル)。リモート承認・通知はそのまま使え、ログインやサブスクリプションなしで会話がこの PC の外に出ません。",
+    "zh-CN": "在终端、聊天、任务、机器人或自动化中将代理选为“本地模型”，再选择已下载的模型，只有该会话会使用本机模型运行（子代理也使用同一模型）。远程审批和通知照常可用，无需登录或订阅，对话不会离开这台电脑。",
+    "es": "Elige «Modelo local» como agente en una terminal, chat, tarea, bot o automatización y selecciona uno de los modelos descargados: solo esa sesión usa el modelo de este PC (los subagentes usan el mismo modelo). Las aprobaciones remotas y notificaciones funcionan igual, y las conversaciones nunca salen de este PC, sin iniciar sesión ni suscripción.",
+    "de": "Wähle in Terminal, Chat, Aufgabe, Bot oder Automatisierung den Agenten „Lokales Modell“ und eines deiner heruntergeladenen Modelle – nur diese Sitzung läuft dann mit dem Modell dieses PCs (Sub-Agenten nutzen dasselbe Modell). Fernfreigaben und Benachrichtigungen funktionieren wie gewohnt, und Gespräche verlassen diesen PC nie – ohne Anmeldung oder Abo.",
+    "fr": "Choisissez « Modèle local » comme agent dans un terminal, un chat, une tâche, un bot ou une automatisation, puis l’un des modèles téléchargés : seule cette session utilise le modèle de ce PC (les sous-agents utilisent le même modèle). Les approbations à distance et les notifications fonctionnent comme d’habitude, et les conversations ne quittent jamais ce PC, sans connexion ni abonnement."
   }
 }

@@ -126,6 +126,8 @@ export default function ConvBody(props: ConvBodyProps) {
   }, []);
 
   const conv = useConv({ host, cwd, threadId, active, account, hostOnline, onThread });
+  // 로컬 모델 대화는 실체가 claude(+ model local:…) — 모델 목록·로고·이름은 '로컬 모델'(caps 의 id 'local')로 다룬다.
+  const tAgent = conv.thread ? (conv.thread.agent === 'claude' && /^local:/.test(String(conv.thread.model || '')) ? 'local' : conv.thread.agent) : undefined;
   // 콜백은 conv 를 ref 로 읽는다 — conv 객체는 렌더마다 새것이라, 의존성에 넣으면 컴포저·행의 memo 가 매번 깨진다.
   const convRef = useRef(conv); convRef.current = conv;
   const flashRef = useRef<(code: string) => void>(() => {});
@@ -426,10 +428,10 @@ export default function ConvBody(props: ConvBodyProps) {
   const convCaps = useSyncExternalStore(convService.subscribeConvCaps, () => convService.peekConvCaps(host));
   useEffect(() => { if (hostOnline && !blocked) void convService.loadConvCaps(host); }, [host, hostOnline, blocked]);
   // 목록 = 데몬이 받는 모드 ∩ 우리가 아는 모드(위험 모드는 지금 그 모드일 때만 — convModeChoices 규칙 그대로).
-  const modeChoices = useMemo(() => convModeChoices(modeId, convCaps?.agents?.find((a) => a.id === (conv.thread?.agent || conv.agent || 'claude'))?.modes || convCaps?.modes || null), [modeId, convCaps, conv.thread?.agent, conv.agent]);
+  const modeChoices = useMemo(() => convModeChoices(modeId, convCaps?.agents?.find((a) => a.id === (tAgent || conv.agent || 'claude'))?.modes || convCaps?.modes || null), [modeId, convCaps, tAgent, conv.agent]);
 
   // ── 모델(§4.5) — 데몬이 목록을 줄 때만 고를 수 있다. 없으면 입구를 감춘다. ──
-  const models = useMemo(() => modelChoices(convCaps, conv.thread?.agent || conv.agent), [convCaps, conv.thread?.agent, conv.agent]);
+  const models = useMemo(() => modelChoices(convCaps, tAgent || conv.agent), [convCaps, tAgent, conv.agent]);
   const [modelSheet, setModelSheet] = useState(false);
   const [modelBusy, setModelBusy] = useState(false);
   const pickModel = useCallback((id: string) => {
@@ -440,7 +442,7 @@ export default function ConvBody(props: ConvBodyProps) {
   }, [modelBusy, flashErr]);
 
   // ── 추론 강도 — 그 에이전트 CLI 가 단계를 알려 줄 때만(PC _effortList). conv.set {effort}. ──
-  const efforts = useMemo(() => effortChoices(convCaps, conv.thread?.agent || conv.agent), [convCaps, conv.thread?.agent, conv.agent]);
+  const efforts = useMemo(() => effortChoices(convCaps, tAgent || conv.agent), [convCaps, tAgent, conv.agent]);
   const pickEffort = useCallback((lv: string) => {
     if (modelBusy) return;
     setModelBusy(true);
@@ -517,7 +519,7 @@ export default function ConvBody(props: ConvBodyProps) {
   }, [gone]);
   const busyInTerminal = conv.thread?.owner === 'terminal';
   const empty = !conv.items.length && !conv.live.length;
-  const agentName = agentDisplayName(conv.thread?.agent || 'claude');
+  const agentName = agentDisplayName(tAgent || 'claude');
 
   // 목록 요소는 **재료가 바뀔 때만** 새로 만든다 — 델타(60ms)마다 이 컴포넌트는 다시 그려지지만
   //  FlatList 는 props 가 같으면 건너뛴다(자라는 글은 footer 가 저장소에서 직접 읽는다).
@@ -653,7 +655,7 @@ export default function ConvBody(props: ConvBodyProps) {
         ) : empty && !conv.working ? (
           // 새 대화 — 오류가 아니다. 가운데 글리프 + 짧은 인사, 주인공은 아래 입력칸이다.
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 }}>
-            <AgentLogo brand={conv.thread?.agent || pickedAgent || 'claude'} color={C.text3} size={34} />
+            <AgentLogo brand={tAgent || pickedAgent || 'claude'} color={C.text3} size={34} />
             <Text style={{ color: C.text2, fontSize: v2.font.size.body, fontWeight: '500' }}>{i18n.t('무엇이든 요청하세요')}</Text>
             <Text style={{ color: C.textDim, fontSize: v2.font.size.small, textAlign: 'center', lineHeight: 18 }}>
               {i18n.t('PC에 설치된 에이전트가 이 워크스페이스에서 작업해요.')}

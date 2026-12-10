@@ -6,7 +6,7 @@ export type ChannelLevel = 'info' | 'success' | 'warning' | 'error' | 'critical'
 export type AgentMode = 'default' | 'acceptEdits' | 'plan' | 'auto' | 'bypassPermissions' | 'dontAsk';
 export interface Channel {
   id: number; name: string; description: string | null; webhookUrl: string;
-  deviceId: number | null; cwd: string | null; agent: string; agentMode: AgentMode; useWorktree: boolean;
+  deviceId: number | null; cwd: string | null; agent: string; agentModel?: string | null; agentMode: AgentMode; useWorktree: boolean;
   muted: boolean; createdVia: 'app' | 'api'; threadId: string | null; agentState: string | null;
   unreadCount: number; lastMessageAt: string | null; lastPreview: string | null; lastLevel: ChannelLevel | null; createdAt: string;
   soul?: string | null; memory?: string | null; template?: string | null; webhookSecret?: string | null; firstRun?: boolean; avatar?: string | null;
@@ -28,7 +28,7 @@ export interface ChannelMessage {
   meta: ({ request?: ChannelRequest; requestId?: string; event?: string; refs?: number[]; tools?: number; code?: string } & Record<string, any>) | null;
   createdAt: string; updatedAt: string;
 }
-export type ChannelInput = Partial<Pick<Channel, 'name' | 'description' | 'deviceId' | 'cwd' | 'agent' | 'agentMode' | 'useWorktree' | 'muted'>>;
+export type ChannelInput = Partial<Pick<Channel, 'name' | 'description' | 'deviceId' | 'cwd' | 'agent' | 'agentModel' | 'agentMode' | 'useWorktree' | 'muted'>>;
 
 async function call<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: any, timeoutMs = 20000): Promise<T> {
   const r = await apiRequest<T>(`/api/channels${path}`, { method, body, timeoutMs, silent: true } as any);
