@@ -34,6 +34,8 @@ export interface TerminalTab {
   //  로고를 모델 회사(qwen/openai/…)로 교정한다. agentBrand/agentModel 같이 휘발 필드(stripVolatile 에서 제거).
   agentBrand?: string | null;
   agentModel?: string | null;
+  /** 사람이 읽는 모델 이름(데몬 카탈로그 name, 2026-12-12) — 탭 라벨의 "Claude Code" 대신 그린다. */
+  agentModelName?: string | null;
   // 터미널 탭을 보는 방식 — 'tui'(xterm 그대로) | 'chat'(트랜스크립트 말풍선). 미지정 = 'tui'(하위호환).
   //  ★ 새 kind 가 아니라 term 탭의 하위 모드다: isTermTab 이 계속 true 라 탭 드래그/이동/리컨실/
   //   closeTab(=전 기기 삭제) 등 기존 로직이 전부 무수정으로 정확하다.
@@ -333,7 +335,7 @@ export function stripVolatile(node: TilingNode | null): TilingNode | null {
     const tabs = (node as TerminalLeaf).tabs;
     if (!Array.isArray(tabs)) return node;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const clean = tabs.map(({ agent, agentName, agentReady, agentState, agentBrand, agentModel, miss, ...rest }: TerminalTab) => rest);
+    const clean = tabs.map(({ agent, agentName, agentReady, agentState, agentBrand, agentModel, agentModelName, miss, ...rest }: TerminalTab) => rest);
     return { ...(node as TerminalLeaf), tabs: clean };
   }
   return {

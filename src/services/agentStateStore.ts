@@ -49,6 +49,8 @@ export interface AgentSnap {
    *  실행 신정은 agent='claude' 그대로이고 **표시 전용**으로 쓴다(로고·라벨 교정). 구 데몬 = 없음(모름). */
   brand?: string | null;
   model?: string | null;
+  /** 사람이 읽는 모델 이름(데몬 카탈로그 name, 2026-12-12) — 탭 라벨의 "Claude Code" 대신 그린다. */
+  modelName?: string | null;
 }
 
 /** 이만큼 새 push 가 없으면 스테일 → 폴백으로 되돌린다(계약 §1.5 (c)). */
@@ -107,6 +109,7 @@ export function applyAgentState(ev: any, now: number = Date.now()): boolean {
     // 로컬 모델 표시 정체성(2026-12-11) — 빈 문자열은 모름으로 접는다(추가 전용: 없으면 undefined 가 아니라 null).
     brand: typeof ev.brand === 'string' && ev.brand.trim() ? ev.brand.trim() : null,
     model: typeof ev.model === 'string' && ev.model.trim() ? ev.model.trim() : null,
+    modelName: typeof ev.modelName === 'string' && ev.modelName.trim() ? ev.modelName.trim() : null,
   });
   emit();
   return true;

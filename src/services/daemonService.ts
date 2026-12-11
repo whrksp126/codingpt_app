@@ -310,6 +310,8 @@ export interface DaemonTerminalWindow {
    *  로컬 실행은 agentName='claude' 이라 로고를 모델 회사로 교정하는 근거다. 구 데몬 = 필드 없음(모름). */
   agentBrand?: string | null;
   agentModel?: string | null;
+  /** 사람이 읽는 모델 이름(데몬 카탈로그 name, 2026-12-12) — 탭 라벨 교정 근거. */
+  agentModelName?: string | null;
 }
 
 /** 공유 표면(프리뷰·IDE·모바일 화면) 한 줄 — 데몬 surfaces.json 의 항목. 어느 기기에서 열면 전부에(2026-09-20). */

@@ -43,6 +43,7 @@ import { getNativeCookies, setNativeCookies, proxyUrlToLogicalPath, storageInjec
 import { showAppAlert } from '../components/AppAlert';
 import { saveSnapshotAction, listSnapshotsAction, applySnapshotAction } from './handoffActions';
 import { isTermTab } from './tiling';
+import { localModelShort } from './manage/localLlmModel';
 import TerminalSizeCover from './TerminalSizeCover';
 import ChatBody from './chat/ChatBody';
 import ChatSurface from './conv/ChatSurface';
@@ -92,7 +93,12 @@ export function stripAgentGlyph(name?: string | null): string {
 }
 function termTabLabel(t: TerminalTab): string {
   // win 은 안정 터미널 ID(큰 숫자)라 라벨엔 안 쓴다 — 이름은 리컨실러가 곧 채운다.
-  return stripAgentGlyph(t.title) || i18n.t('터미널');
+  const base = stripAgentGlyph(t.title) || i18n.t('터미널');
+  // 로컬 모델로 켠 claude 의 pane_title 은 CLI 가 쓰는 OSC 타이틀("Claude Code")이라 라벨도 Claude 가 된다 —
+  //  데몬이 실는 표시 정체성(brand/model)이 있으면 그 모델 이름으로 대체한다(2026-12-12 사용자 신고).
+  //  ⚠ 사용자 붙인 이름(t.label)은 호출부에서 먼저 소비되므로 여기 도달하지 않는다(우선).
+  if (t.agentModel) return t.agentModelName || localModelShort(t.agentModel) || base;
+  return base;
 }
 
 // ── 프리뷰 페이지 메타(제목/파비콘) — 탭/헤더 라벨용 모듈 스토어(레이아웃 영속과 분리) ──
