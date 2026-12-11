@@ -122,6 +122,8 @@ export interface VaultItem {
   id: string; sid: string; agent: string; cwd: string | null; dir?: string; folder?: string; branch?: string | null; title: string; first?: string; last?: string;
   lastAt: number; createdAt?: number | null; msgs?: number; owner?: string | null; state?: string | null; openable: boolean;
   snippet?: { role: string; text: string }; hits?: number;
+  /** 로컬 모델 대화의 표시 브랜드(로고 해석용, 데몬이 계산 — 추가 전용, 구 데몬=없음). */ brand?: string | null;
+  /** 실행 모델 원문('local:<tag>' 또는 태그). */ model?: string | null;
 }
 export const vault = (host: number | null, p: { q?: string; cwd?: string; agent?: string; sort?: string; limit?: number; offset?: number }) =>
   convRpc<{ items: VaultItem[]; total: number; counts: Record<string, number>; indexing: { left: number; total: number } | null }>('conv.vault', p, host);

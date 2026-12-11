@@ -172,7 +172,7 @@ function Inner({ target }: { target: VaultTarget }) {
                 <View style={{ borderRadius: v2.radius.lg, backgroundColor: on ? C.elevated : 'transparent', marginVertical: on ? 3 : 0 }}>
                   <PressableRow onPress={() => { haptic.select(); setOpen(on ? null : it.agent + it.sid); }} onLongPress={() => { void openItem(it); }} minHeight={58} accessibilityLabel={it.title}
                     style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 12, paddingVertical: 9 }}>
-                    <View style={{ marginTop: 2 }}><AgentLogo brand={it.agent} color={C.text2} size={17} /></View>
+                    <View style={{ marginTop: 2 }}><AgentLogo brand={it.brand || it.agent} color={C.text2} size={17} /></View>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                         <Hit text={it.title || it.first || i18n.t('새 대화')} q={q} lines={1} style={{ flex: 1, color: C.text, fontSize: v2.font.size.body, fontWeight: '500' }} />
