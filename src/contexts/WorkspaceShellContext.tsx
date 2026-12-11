@@ -466,7 +466,7 @@ function adoptChatSid(node: TilingNode, threadId: string, sid: string): TilingNo
 /** 테스트 전용 — 공유 표면 규칙(순수 함수들). 화면 코드는 쓰지 않는다. */
 export const _surfaceInternals = { surfacesOf, withSurfaceIds, reconcileSurfaces, surfaceKey, knownOf, isSurface };
 
-function reconcilePool(rt: WsRuntime, wins: { index: number; name: string; command?: string; agent?: string | boolean | null; agentName?: string | null; agentReady?: boolean | null; agentState?: string | null }[]): WsRuntime {
+function reconcilePool(rt: WsRuntime, wins: { index: number; name: string; command?: string; agent?: string | boolean | null; agentName?: string | null; agentReady?: boolean | null; agentState?: string | null; agentBrand?: string | null; agentModel?: string | null }[]): WsRuntime {
   if (!rt.layout) return rt;
   // 빈 목록도 신뢰한다(터미널 0개 = 정식 상태) — 다른 기기가 전부 닫았으면 여기서도 탭을 정리한다.
   //  전송/데몬 오류는 listTerminals 가 throw 해 호출측 catch 가 이번 틱을 스킵하므로 오판 없음.
@@ -507,12 +507,17 @@ function reconcilePool(rt: WsRuntime, wins: { index: number; name: string; comma
         const agentName = typeof w.agentName === 'string' ? w.agentName : undefined;
         const agentReady = typeof w.agentReady === 'boolean' ? w.agentReady : undefined;
         const agentState = typeof w.agentState === 'string' ? w.agentState : undefined;
+        // 로컬 모델 표시 정체성(2026-12-11, 추가 전용) — 로고/라벨 교정 근거. 필드 없음 = 모름(구 데몬).
+        const agentBrand = typeof w.agentBrand === 'string' ? w.agentBrand : undefined;
+        const agentModel = typeof w.agentModel === 'string' ? w.agentModel : undefined;
         if (t.miss || (w.name && t.title !== w.name) || (t.cmd || '') !== cmd
             || t.agent !== agent || (t.agentName ?? undefined) !== agentName
             || (t.agentReady ?? undefined) !== agentReady
-            || (t.agentState ?? undefined) !== agentState) {
+            || (t.agentState ?? undefined) !== agentState
+            || (t.agentBrand ?? undefined) !== agentBrand
+            || (t.agentModel ?? undefined) !== agentModel) {
           changed = true;
-          tabs.push({ ...t, miss: undefined, title: w.name || t.title, cmd, agent, agentName, agentReady, agentState });
+          tabs.push({ ...t, miss: undefined, title: w.name || t.title, cmd, agent, agentName, agentReady, agentState, agentBrand, agentModel });
           return;
         }
         tabs.push(t);
@@ -545,6 +550,8 @@ function reconcilePool(rt: WsRuntime, wins: { index: number; name: string; comma
       agentName: typeof w.agentName === 'string' ? w.agentName : undefined,
       agentReady: typeof w.agentReady === 'boolean' ? w.agentReady : undefined,
       agentState: typeof w.agentState === 'string' ? w.agentState : undefined,
+      agentBrand: typeof w.agentBrand === 'string' ? w.agentBrand : undefined,
+      agentModel: typeof w.agentModel === 'string' ? w.agentModel : undefined,
     }));
     if (!layout) {
       layout = { id: T.newPaneId(), kind: 'terminal', tabs: tabsToAdd, active: 0 } as Leaf;

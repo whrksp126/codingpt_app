@@ -34,8 +34,10 @@ import { useTasksModel, getBucket } from '../workspace/tasks/useTasks';
 import { buildSidebarTasks, type SidebarGroup, type SidebarTask, type SidebarRun, type SidebarDot } from '../workspace/tasks/sidebarTasks';
 import { openTaskTerminal } from '../workspace/tasks/tasksUi';
 import { StateDot, type Tone } from '../workspace/tasks/TaskCard';
-import AgentLogo from '../workspace/AgentLogo';
+import AgentLogo, { AGENT_LOGO_BRANDS } from '../workspace/AgentLogo';
 import { agentDisplayName } from '../workspace/chat/composer';
+import { brandOf } from '../workspace/manage/localLlmModel';
+import { AGENT_NAMES } from '../workspace/manage/manageModel';
 import { useOrchSnapshot } from '../workspace/orch/useOrch';
 import { openOrchSheet } from '../workspace/orch/orchUi';
 import { runsForCwd, noteFor, visibleWorkers, attentionCount, sessionTree, worktreeGroups, inWorktree, shortAgo, type SessionRow, type WorkerRow } from '../workspace/orch/orchModel';
@@ -908,18 +910,20 @@ function WsWorktreeRow({ label, active, onPress }: { label: string; active: bool
 }
 
 /** 에이전트 행 한 줄 — [세로선][상태 표식][로고] 이름 - 지금 하는 말 · 모델 · 경과 시간. 작업 폴더 줄의 **아래**임을 들여쓰기와 세로선으로 말한다. */
-function AgentLine({ glyph, agent, lead, trail, model, at, now, child, onPress, extra, a11y }: {
-  glyph: string; agent: string | null; lead: string; trail: string; model?: string; at: number | null; now: number; child?: boolean; onPress: () => void; extra?: React.ReactNode; a11y?: string;
+function AgentLine({ glyph, agent, brand, lead, trail, model, at, now, child, onPress, extra, a11y }: {
+  glyph: string; agent: string | null; /** 표시 브랜드(2026-12-11) — 로컬 모델이면 모델 회사 키(로고·라벨 교정). */
+  brand?: string | null; lead: string; trail: string; model?: string; at: number | null; now: number; child?: boolean; onPress: () => void; extra?: React.ReactNode; a11y?: string;
 }) {
   const C = v2.colors;
   const ago = shortAgo(at, now);
+  const mark = brand || agent;
   return (
     <PressableRow onPress={onPress} accessibilityLabel={a11y} minHeight={32}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: child ? 48 : 34, paddingRight: 10, marginBottom: 1 }}>
       <View pointerEvents="none" style={{ position: 'absolute', left: 21, top: -1, bottom: -1, width: 1, backgroundColor: C.border }} />
       {child ? <View pointerEvents="none" style={{ position: 'absolute', left: 38, top: '50%', width: 6, height: 1, backgroundColor: C.borderControl }} /> : null}
       <AgentGlyph glyph={glyph} />
-      {agent && LOGO_BRANDS.has(agent) ? <AgentLogo brand={agent} size={13} /> : <TerminalWindow size={13} color={C.text3} />}
+      {mark && LOGO_BRANDS.has(mark) ? <AgentLogo brand={mark} size={13} /> : <TerminalWindow size={13} color={C.text3} />}
       <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: C.text2, fontSize: v2.font.size.caption, fontFamily: v2.font.sans }}>
         {lead}{trail ? <Text style={{ color: C.textDim }}>{` - ${trail}`}</Text> : null}
       </Text>
@@ -949,16 +953,22 @@ function WsAgentSessionRow({ r, kids, open, now, onPress, onToggle, onRun }: { r
       ) : null}
     </>
   ) : null;
-  return <AgentLine glyph={r.glyph} agent={r.agent} lead={r.lead || agentDisplayName(r.agent || '') || ORCH_TX.coordinator} trail={trail} model={r.model} at={r.at} now={now} onPress={onPress} extra={extra} />;
+  // 라벨(2026-12-11): 로컬 모델이면 모델 회사 이름(Qwen 등) — AGENT_NAMES 사전이 1순위(PC agentName 과 같은 규칙).
+  const mark = r.brand || r.agent || '';
+  return <AgentLine glyph={r.glyph} agent={r.agent} brand={r.brand} lead={r.lead || (AGENT_NAMES as Record<string, string>)[mark] || agentDisplayName(mark) || ORCH_TX.coordinator} trail={trail} model={r.model} at={r.at} now={now} onPress={onPress} extra={extra} />;
 }
 
 /** 워커 행 — 같은 폴더 워커는 시킨 에이전트의 자식(가지 선), 다른 브랜치 워커는 제 브랜치 줄 아래의 에이전트. */
 function WsAgentWorkerRow({ c, now, child, onPress }: { c: WorkerRow; now: number; child?: boolean; onPress: () => void }) {
-  return <AgentLine glyph={c.glyph} agent={c.agent} lead={c.lead || ORCH_TX.worker} trail={c.trail} model={c.model} at={c.at} now={now} child={child} onPress={onPress} />;
+  // 워커 행의 로컬 모델 로고(2026-12-11) — brandOf(agent, model): 로컬이면 모델 회사, 모르면 실행 신정.
+  const mark = brandOf(c.agent, c.model) || c.agent;
+  return <AgentLine glyph={c.glyph} agent={c.agent} brand={mark} lead={c.lead || (AGENT_NAMES as Record<string, string>)[mark || ''] || agentDisplayName(mark || '') || ORCH_TX.worker} trail={c.trail} model={c.model} at={c.at} now={now} child={child} onPress={onPress} />;
 }
 
 // AgentLogo 가 그릴 수 있는 브랜드 — 모르는 에이전트는 터미널 글리프(모양은 사실 주장이라 추측 금지).
-const LOGO_BRANDS = new Set(['claude', 'codex', 'gemini', 'cursor-agent', 'opencode']);
+//  ★ 카탈로그 정본은 AgentLogo.tsx(AGENT_LOGO_BRANDS) — 여기에 사본을 두면 새 브랜드가 조용히 빠진다
+//   (구 사본은 'local' 과 모델 회사 키들이 빠져 있었다). 별명이 아니라 같은 Set 을 쓴다.
+const LOGO_BRANDS = AGENT_LOGO_BRANDS;
 
 /** 팬아웃 에이전트 자식 행 — 그 run 의 터미널로. */
 function WsAgentRow({ r, onPress }: { r: SidebarRun; onPress: () => void }) {

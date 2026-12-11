@@ -9,13 +9,14 @@ import { useWorkspaceShell } from '../../contexts/WorkspaceShellContext';
 import agentStateStore, { subscribeAgentState, getAgentStateVersion } from '../../services/agentStateStore';
 import convService from '../../services/convService';
 import taskService from '../../services/taskService';
-import AgentLogo from '../AgentLogo';
+import AgentLogo, { AGENT_LOGO_BRANDS } from '../AgentLogo';
 import { closeGit } from './gitUi';
 import { gitCall, newOpId } from './gitApi';
 import { M } from './gitM';
 import { ask, copyText, t, type Git } from './useGit';
 
-const LOGOS = new Set(['claude', 'codex', 'gemini', 'cursor-agent', 'opencode']);
+// 로고 카탈로그 정본 = AgentLogo.tsx — 사본을 두면 새 브랜드(로컬 모델 회사 키 등)가 조용히 빠진다.
+const LOGOS = AGENT_LOGO_BRANDS;
 export type MenuItem = { label: string; hint?: string; on?: boolean; danger?: boolean; disabled?: boolean; count?: string; run: () => void } | null | { head: string };
 
 export function MenuSheet({ title, items, onClose }: { title: string; items: MenuItem[] | null; onClose: () => void }) {
@@ -61,7 +62,7 @@ export function TextSheet({ spec, onClose }: { spec: { title: string; label?: st
 
 // ── 에이전트에게 보내기 ───────────────────────────────────────────────────────
 export type SendSpec = { title: string; load: () => Promise<string>; onSent?: () => void };
-type Target = { id: string; kind: 'term' | 'chat' | 'new'; label: string; agent?: string; state?: string; cwd?: string; win?: number; threadId?: string };
+type Target = { id: string; kind: 'term' | 'chat' | 'new'; label: string; agent?: string; brand?: string | null; state?: string; cwd?: string; win?: number; threadId?: string };
 /** 글을 보여 주고(고칠 수 있다) 고른 에이전트에게 보낸다. 자동으로 보내지 않는다. */
 export function SendSheet({ git, wsId, spec, onClose }: { git: Git; wsId: string; spec: SendSpec | null; onClose: () => void }) {
   const C = v2.colors;
@@ -76,7 +77,7 @@ export function SendSheet({ git, wsId, spec, onClose }: { git: Git; wsId: string
   const ctx = git.ctx;
   const terms = useMemo<Target[]>(() => (ctx ? agentStateStore.listAgentSnaps() : [])
     .filter((s: any) => s.agent && (s.host === 0 || s.host === ctx!.host) && (s.cwd === ctx!.cwd || String(s.cwd).startsWith(ctx!.cwd + '/')))
-    .map((s: any) => ({ id: `t:${s.cwd}|${s.win}`, kind: 'term' as const, label: t('터미널 {n}', { n: s.win }), agent: s.agent, state: s.state, cwd: s.cwd, win: s.win })), [ver, ctx?.cwd, ctx?.host]); // eslint-disable-line react-hooks/exhaustive-deps
+    .map((s: any) => ({ id: `t:${s.cwd}|${s.win}`, kind: 'term' as const, label: t('터미널 {n}', { n: s.win }), agent: s.agent, brand: s.brand || null, state: s.state, cwd: s.cwd, win: s.win })), [ver, ctx?.cwd, ctx?.host]); // eslint-disable-line react-hooks/exhaustive-deps
   const convOk = ctx ? convService.hostSupportsConv(ctx.host) === true : false;
   const all: Target[] = [...terms, ...chats, ...(convOk ? [{ id: 'new', kind: 'new' as const, label: t('새 채팅에서 시작') }] : [])];
   useEffect(() => {
@@ -84,7 +85,7 @@ export function SendSheet({ git, wsId, spec, onClose }: { git: Git; wsId: string
     let on = true;
     setText(''); setErr(''); setPick(null); setChats([]); setLoading(true); setSending(false);
     spec.load().then((s) => { if (on) setText(s); }).catch((e) => { if (on) setErr(t(M.errorText(e))); }).finally(() => { if (on) setLoading(false); });
-    if (convOk) convService.list(ctx.host, { cwd: ctx.cwd, limit: 8 }).then((r: any) => { if (on) setChats((r?.threads || []).map((x: any) => ({ id: 'c:' + x.id, kind: 'chat' as const, label: x.title || t('채팅'), agent: x.agent, threadId: x.id }))); }).catch(() => {});
+    if (convOk) convService.list(ctx.host, { cwd: ctx.cwd, limit: 8 }).then((r: any) => { if (on) setChats((r?.threads || []).map((x: any) => ({ id: 'c:' + x.id, kind: 'chat' as const, label: x.title || t('채팅'), agent: x.agent, brand: x.brand || null, threadId: x.id }))); }).catch(() => {});
     return () => { on = false; };
   }, [spec]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (spec && !pick && all.length) setPick((terms.find((x) => x.state !== 'working') || all[0]).id); }, [spec, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -115,7 +116,7 @@ export function SendSheet({ git, wsId, spec, onClose }: { git: Git; wsId: string
       <ScrollView style={{ maxHeight: 220, marginTop: 8 }} keyboardShouldPersistTaps="handled">
         {all.map((x) => (
           <PressableRow key={x.id} selected={pick === x.id} onPress={() => setPick(x.id)} minHeight={44} accessibilityRole="radio" accessibilityState={{ selected: pick === x.id }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10 }}>
-            {x.agent && LOGOS.has(x.agent) ? <AgentLogo brand={x.agent as any} size={16} color={C.text2} /> : x.kind === 'new' ? <Plus size={16} color={C.text2} /> : x.kind === 'chat' ? <ChatCircle size={16} color={C.text2} /> : <TerminalWindow size={16} color={C.text2} />}
+            {LOGOS.has(x.brand || x.agent || '') ? <AgentLogo brand={(x.brand || x.agent) as any} size={16} color={C.text2} /> : x.kind === 'new' ? <Plus size={16} color={C.text2} /> : x.kind === 'chat' ? <ChatCircle size={16} color={C.text2} /> : <TerminalWindow size={16} color={C.text2} />}
             <Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: v2.font.size.body }}>{x.label}</Text>
             <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{x.kind === 'chat' ? t('채팅') : x.kind === 'new' ? '' : x.state === 'working' ? t('작업 중') : x.state === 'permission' ? t('승인 대기') : t('입력 대기')}</Text>
             {pick === x.id ? <Check size={16} color={C.text} weight="bold" /> : null}

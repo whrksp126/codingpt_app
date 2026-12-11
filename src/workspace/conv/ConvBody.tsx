@@ -38,6 +38,7 @@ import {
   convModeChoices, convModeLabel, effortChoices, errorText, findMatches, newClientId, modelChoices, modelShort, pickableAgents, reqToApproval, stepMatch, usageLine,
   type ConvAttachment, type ConvItem, type Thread,
 } from './convModel';
+import { brandOf } from '../manage/localLlmModel';
 import convService, { toConvError } from '../../services/convService';
 import { registerConvAttach, type ChatAttachItem } from '../uiControls';
 import * as i18n from '../../i18n/index.ts';
@@ -72,9 +73,11 @@ export interface ConvBodyProps {
   /** 지금 화면에 보이는가(가려진 탭은 폴링하지 않는다). */
   active: boolean;
   /** 탭/pane 에 값을 쓴다 — threadId·제목·초안. 대화 본문은 절대 넣지 않는다(§10.7). */
-  onPatch: (patch: { threadId?: string | null; title?: string; chatDraft?: string; sid?: undefined; convAgent?: string }) => void;
+  onPatch: (patch: { threadId?: string | null; title?: string; chatDraft?: string; sid?: undefined; convAgent?: string; convBrand?: string }) => void;
   /** 탭에 적힌 에이전트(탭 아이콘용) — 대화의 에이전트와 다르면 맞춘다. */
   agent?: string;
+  /** 탭에 적힌 표시 브랜드(2026-12-11) — 로컬 모델 대화의 로고 교정값. 대화의 brand 와 다르면 맞춘다. */
+  convBrand?: string;
   /** 다른 대화를 연다 — 이미 다른 탭에 열려 있으면 그 탭으로 가고(true), 아니면 이 탭이 그 대화가 된다(false). */
   onFocusExisting?: (threadId: string) => boolean;
   onOpenFile?: (relPath: string) => void;
@@ -128,6 +131,9 @@ export default function ConvBody(props: ConvBodyProps) {
   const conv = useConv({ host, cwd, threadId, active, account, hostOnline, onThread });
   // 로컬 모델 대화는 실체가 claude(+ model local:…) — 모델 목록·로고·이름은 '로컬 모델'(caps 의 id 'local')로 다룬다.
   const tAgent = conv.thread ? (conv.thread.agent === 'claude' && /^local:/.test(String(conv.thread.model || '')) ? 'local' : conv.thread.agent) : undefined;
+  // 표시 브랜드(2026-12-11) — 로컬 모델 대화의 **로고**는 엔진(ollama)이 아니라 모델 회사다(thread.brand:
+  //  데몬 계산값 — 구 데몬이면 모델 태그에서 역산, 모르면 'local' 폴백). caps 조회(tAgent)는 실행 신정 그대로.
+  const tBrand = conv.thread ? (brandOf(conv.thread.agent, conv.thread.model, conv.thread.brand) || tAgent || 'claude') : undefined;
   // 콜백은 conv 를 ref 로 읽는다 — conv 객체는 렌더마다 새것이라, 의존성에 넣으면 컴포저·행의 memo 가 매번 깨진다.
   const convRef = useRef(conv); convRef.current = conv;
   const flashRef = useRef<(code: string) => void>(() => {});
@@ -140,13 +146,20 @@ export default function ConvBody(props: ConvBodyProps) {
     if (!threadId || conv.threadId !== threadId || !liveTitle || liveTitle === title) return;
     patchRef.current({ title: liveTitle });
   }, [threadId, conv.threadId, liveTitle, title]);
-  // 탭 아이콘 = 그 대화의 에이전트 로고 — 대화가 알려 준 에이전트를 탭에 적는다(같은 대화일 때만).
+  // 탭 아이콘 = 그 대화의 에이전트 로고 — 대화가 알려 준 에이전트(와 표시 브랜드)를 탭에 적는다(같은 대화일 때만).
   const liveAgent = (conv.thread as { agent?: string } | null)?.agent || '';
   const tabAgent = props.agent || '';
+  // 표시 브랜드도 탭에 싣는다(2026-12-11) — 로컬 모델 대화는 agent='claude' 라 convBrand 가 로고를 교정한다.
+  //  agent 와 별도 effect 인자로 둔다: 탭에 convAgent 가 이미 있어도 brand 만 처음 오는 틱이 있다(구→신 데몬).
+  const liveBrand = conv.thread ? (brandOf(conv.thread.agent, conv.thread.model, conv.thread.brand) || '') : '';
+  const tabBrand = props.convBrand || '';
   useEffect(() => {
-    if (!threadId || conv.threadId !== threadId || !liveAgent || liveAgent === tabAgent) return;
-    patchRef.current({ convAgent: liveAgent });
-  }, [threadId, conv.threadId, liveAgent, tabAgent]);
+    if (!threadId || conv.threadId !== threadId) return;
+    const p: { convAgent?: string; convBrand?: string } = {};
+    if (liveAgent && liveAgent !== tabAgent) p.convAgent = liveAgent;
+    if (liveBrand && liveBrand !== tabBrand) p.convBrand = liveBrand;
+    if (Object.keys(p).length) patchRef.current(p);
+  }, [threadId, conv.threadId, liveAgent, tabAgent, liveBrand, tabBrand]);
 
   // ── 초안 — 로컬 state(즉시) + 600ms 디바운스 영속(+언마운트 flush). 글자마다 레이아웃을 갱신하지 않는다. ──
   const [draft, setDraft] = useState(initialDraft || '');
@@ -655,7 +668,7 @@ export default function ConvBody(props: ConvBodyProps) {
         ) : empty && !conv.working ? (
           // 새 대화 — 오류가 아니다. 가운데 글리프 + 짧은 인사, 주인공은 아래 입력칸이다.
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 10 }}>
-            <AgentLogo brand={tAgent || pickedAgent || 'claude'} color={C.text3} size={34} />
+            <AgentLogo brand={tBrand || tAgent || pickedAgent || 'claude'} color={C.text3} size={34} />
             <Text style={{ color: C.text2, fontSize: v2.font.size.body, fontWeight: '500' }}>{i18n.t('무엇이든 요청하세요')}</Text>
             <Text style={{ color: C.textDim, fontSize: v2.font.size.small, textAlign: 'center', lineHeight: 18 }}>
               {i18n.t('PC에 설치된 에이전트가 이 워크스페이스에서 작업해요.')}
@@ -817,7 +830,7 @@ export default function ConvBody(props: ConvBodyProps) {
         ) : null}
         {features.includes('handoff') && conv.threadId && openIn ? (
           <SheetRow icon={<ArrowsClockwise size={20} color={C.text2} />} label={i18n.t('다른 에이전트로 이어가기')}
-            onPress={() => { setMoreOpen(false); setTimeout(() => setHandSrc({ id: conv.threadId!, agent: conv.thread?.agent || 'claude', title: conv.thread?.title || '', cwd: conv.thread?.cwd ?? cwd }), 280); }} />
+            onPress={() => { setMoreOpen(false); setTimeout(() => setHandSrc({ id: conv.threadId!, agent: conv.thread?.agent || 'claude', brand: conv.thread?.brand || null, title: conv.thread?.title || '', cwd: conv.thread?.cwd ?? cwd }), 280); }} />
         ) : null}
         {onOpenTerminal && conv.threadId ? (
           <SheetRow icon={<TerminalWindow size={20} color={C.text2} />} label={i18n.t('터미널에서 이어가기')}

@@ -27,7 +27,7 @@ import appUpdate from '../services/appUpdate';
 import daemonService from '../services/daemonService';
 import portForwarder from '../services/portForwarder';
 import { subscribeAgentState, agentSnapOf } from '../services/agentStateStore';
-import { resolveAgentPresence, resolveToggleVisible, resolveChatReady, agentSigOf, tabModeOf, resolveAgentBrand } from './agentPresence';
+import { resolveAgentPresence, resolveToggleVisible, resolveChatReady, agentSigOf, tabModeOf, resolveAgentBrand, resolveDisplayBrand } from './agentPresence';
 import chatBeta from '../services/chatBeta';
 import AgentLogo, { AGENT_LOGO_BRANDS } from './AgentLogo';
 import { setPaneRect, removePaneRect, setTabRect, removeTabRect, registerMeasurer, unregisterMeasurer, getDragSrc, subscribeDragSrc, registerTabScroller, unregisterTabScroller, getTabScroller, getDropTarget, subscribeDropTarget, type DragSrc } from './paneRegistry';
@@ -1092,6 +1092,7 @@ function TerminalPane({ node, ws, focused, cb, notified, hostOffline, hidden }: 
                 <ChatSurface
                   ws={ws}
                   agent={t.convAgent}
+                  convBrand={t.convBrand}
                   threadId={t.threadId || null}
                   title={t.title || ''}
                   draft={t.chatDraft || ''}
@@ -1212,8 +1213,10 @@ function DraggableTab({ node, i, active, focused, label, kind, favicon, agentBra
   const orchTitle = orchRole ? orchRole.split('|').slice(2).join('|') : '';
   // 탭 좌측 로고 — 붙어 있는 에이전트 이름. push 가 가장 정확하므로(데몬이 정규화한 이름) 구독하고,
   //  없으면 목록 신호(cmd/title)로 내려간다. 반환값이 문자열|null(원시값)이라 identity 가 흔들리지 않는다.
+  //  ★ resolveDisplayBrand(2026-12-11): 로컬 모델 실행(신정 claude)은 와이어 brand 가 모델 회사 로고를
+  //   교정한다. 실행 신정(대화 로그 포맷)은 아래 ChatTabLayer 의 resolveAgentBrand 가 그대로 담당 — 갈라 금지.
   const tabForBrand = node.tabs[i];
-  const brand = useSyncExternalStore(subscribeAgentState, () => resolveAgentBrand({
+  const brand = useSyncExternalStore(subscribeAgentState, () => resolveDisplayBrand({
     push: agentSnapOf(host, cwd, isTermTab(tabForBrand) && typeof tabForBrand.win === 'number' ? tabForBrand.win : null),
     tab: agentSigOf(tabForBrand),
   }));
@@ -1369,7 +1372,7 @@ function PaneHeader({
         {node.tabs.map((t, i) => (
           <DraggableTab key={`${node.id}-${i}`} node={node} i={i} active={i === node.active} focused={focused}
             kind={t.kind && t.kind !== 'term' ? t.kind : 'term'}
-            agentBrand={t.kind === 'chat' ? (t.convAgent || 'claude') : undefined}
+            agentBrand={t.kind === 'chat' ? (t.convBrand || t.convAgent || 'claude') : undefined}
             label={t.label ? t.label :
               t.kind === 'ide' ? (String(t.openPath || '').split('/').pop() || i18n.t('파일'))
               : t.kind === 'emulator' ? (t.metaName || i18n.t('모바일 화면'))
@@ -2791,9 +2794,10 @@ function ChatPane({ node, ws, focused, cb, hidden }: {
 }) {
   return (
     <>
-      <SimpleHeader paneId={node.id} label={node.title || i18n.t('새 채팅')} icon={AGENT_LOGO_BRANDS.has((node as any).convAgent || 'claude') ? <AgentLogo brand={(node as any).convAgent || 'claude'} size={13} /> : <ChatCircle size={13} color={C.text2} />} focused={focused} cb={cb} />
+      <SimpleHeader paneId={node.id} label={node.title || i18n.t('새 채팅')} icon={AGENT_LOGO_BRANDS.has((node as any).convBrand || (node as any).convAgent || 'claude') ? <AgentLogo brand={(node as any).convBrand || (node as any).convAgent || 'claude'} size={13} /> : <ChatCircle size={13} color={C.text2} />} focused={focused} cb={cb} />
       <ChatSurface
         agent={(node as any).convAgent}
+        convBrand={(node as any).convBrand}
         ws={ws}
         threadId={node.threadId || null}
         title={node.title || ''}

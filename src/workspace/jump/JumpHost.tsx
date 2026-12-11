@@ -11,7 +11,7 @@ import convService from '../../services/convService';
 import agentStateStore from '../../services/agentStateStore';
 import { isTaskWorkspace } from '../../services/taskService';
 import * as T from '../tiling';
-import AgentLogo from '../AgentLogo';
+import AgentLogo, { AGENT_LOGO_BRANDS } from '../AgentLogo';
 import AgentGlyph from '../orch/AgentGlyph';
 import PaletteSheet, { type JumpRow } from '../PaletteSheet';
 import { useChannels, openChannels, closeChannels, needsYouCount } from '../channels/channelStore';
@@ -26,7 +26,8 @@ import { tabKey, currentTabKey, visitedAt, noteCurrent, loadVisits } from './vis
 
 const TX = tx(PALETTE_TEXT);
 const isVmPath = (p?: string | null) => /(?:^|\/)\.codingpt\/vm\/(macos|linux)\/ws\//.test(String(p || '') + '/');
-const LOGOS = new Set(['claude', 'codex', 'gemini', 'cursor-agent', 'opencode']);
+// 로고 카탈로그 정본 = AgentLogo.tsx — 사본을 두면 새 브랜드(로컬 모델 회사 키 등)가 조용히 빠진다.
+const LOGOS = AGENT_LOGO_BRANDS;
 const convCache = new Map<string, { at: number; threads: any[] }>();
 let issueVersion = 0;
 
@@ -99,7 +100,8 @@ function Inner({ open }: { open: boolean }) {
         const kind: string = ICON[x.kind] && x.kind !== 'terminal' ? x.kind : 'terminal';
         const win = tab && typeof tab.win === 'number' ? tab.win : null;
         const snap = win != null ? snaps.find((s: any) => s.cwd === w.localPath && s.win === win && (!s.host || host == null || Number(s.host) === Number(host))) : null;
-        const ag = snap?.agent || (kind === 'chat' ? x.agent || 'claude' : null);
+        // 표시 브랜드(2026-12-11) — 로컬 모델 행은 push.brand/탭 agentBrand(채팅 탭은 convBrand)가 정본.
+        const ag = snap?.brand || snap?.agent || (kind === 'chat' ? x.convBrand || x.agent || 'claude' : null);
         const label = kind === 'ide' ? String(x.openPath || '').split('/').pop() || i18n.t('파일')
           : kind === 'chat' ? String(x.title || '').trim() || i18n.t('새 채팅')
             : kind === 'emulator' ? x.metaName || i18n.t('모바일 화면')
@@ -132,7 +134,7 @@ function Inner({ open }: { open: boolean }) {
       if (!w || isVmPath(w.localPath) || seen.has(`${w.id}|t:${s.win}`)) continue;
       seen.add(`${w.id}|t:${s.win}`);
       out.push({ key: `tab:${w.id}|t:${s.win}`, kind: 'tab', wsId: w.id, host: hostOf(w), at: visitedAt(`${w.id}|t:${s.win}`) || s.at || 0, attention: s.state === 'permission' || s.state === 'needsInput',
-        label: s.agent || i18n.t('에이전트'), keywords: S.wsDisplayName(w), icon: agentIcon(s.agent), dot: dotOf(s.state), loc: S.wsDisplayName(w), color: S.wsColor(w.id),
+        label: s.brand || s.agent || i18n.t('에이전트'), keywords: S.wsDisplayName(w), icon: agentIcon(s.brand || s.agent), dot: dotOf(s.state), loc: S.wsDisplayName(w), color: S.wsColor(w.id),
         run: () => { enter(); void openTaskTerminal(() => S, w.id, s.win, isTaskWorkspace(w)); } });
     }
     for (const w of S.sortedWorkspaces()) {
@@ -148,7 +150,7 @@ function Inner({ open }: { open: boolean }) {
         const label = String(th.title || th.preview || '').trim();
         if (!w || !label || seen.has(`${w.id}|c:${th.id}`)) continue;
         out.push({ key: `conv:${host}:${th.id}`, kind: 'conv', wsId: w.id, host, at: th.lastAt || th.createdAt || 0, label, keywords: `${S.wsDisplayName(w)} ${th.title ? String(th.preview || '').slice(0, 160) : ''}`,
-          icon: agentIcon(th.agent || 'claude', ICON.chat), loc: S.wsDisplayName(w), color: S.wsColor(w.id),
+          icon: agentIcon(th.brand || th.agent || 'claude', ICON.chat), loc: S.wsDisplayName(w), color: S.wsColor(w.id),
           run: () => { enter(); S.setActive(w.id, { allowTask: true }); S.openChatThread(w.id, th.id, th.title || undefined); } });
       }
     }

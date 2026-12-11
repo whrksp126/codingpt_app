@@ -30,6 +30,10 @@ export interface TerminalTab {
   agentReady?: boolean | null;
   // 데몬이 와이어 state 까지 함께 싣는 경우(옵셔널) — 'gone' 만 명시적 부정으로 읽는다.
   agentState?: string | null;
+  // 데몬이 terminal.list 에 실는 **표시 브랜드 키**(2026-12-11, 추가 전용) — 로컬 모델 실행(신정 claude)의
+  //  로고를 모델 회사(qwen/openai/…)로 교정한다. agentBrand/agentModel 같이 휘발 필드(stripVolatile 에서 제거).
+  agentBrand?: string | null;
+  agentModel?: string | null;
   // 터미널 탭을 보는 방식 — 'tui'(xterm 그대로) | 'chat'(트랜스크립트 말풍선). 미지정 = 'tui'(하위호환).
   //  ★ 새 kind 가 아니라 term 탭의 하위 모드다: isTermTab 이 계속 true 라 탭 드래그/이동/리컨실/
   //   closeTab(=전 기기 삭제) 등 기존 로직이 전부 무수정으로 정확하다.
@@ -59,6 +63,9 @@ export interface TerminalTab {
   threadId?: string | null;
   /** 채팅 탭: 그 대화를 돌리는 에이전트(탭 아이콘 = 그 로고). 모르면 기본 에이전트(claude). */
   convAgent?: string;
+  /** 채팅 탭: 그 대화의 **표시 브랜드**(2026-12-11) — 로컬 모델 스레드는 agent='claude' 라 convBrand 가
+   *  모델 회사 로고를 교정한다(데몬 conv thread.brand 미러). 없으면 convAgent/기본값. */
+  convBrand?: string;
   deviceId?: string | null;   // emulator 탭 상태 — 어느 기기를 보고 있나
   //  탭 제목에 쓰는 사람이 읽는 기기 이름(프리뷰의 metaTitle 과 같은 자리). 없으면 "모바일 화면".
   metaName?: string;
@@ -126,6 +133,8 @@ export interface ChatLeaf {
   threadId?: string | null;
   /** 채팅 탭: 그 대화를 돌리는 에이전트(탭 아이콘 = 그 로고). 모르면 기본 에이전트(claude). */
   convAgent?: string;
+  /** 그 대화의 표시 브랜드(2026-12-11) — TerminalTab.convBrand 와 같은 값(로컬 모델 로고 교정). */
+  convBrand?: string;
   title?: string;
   /** 컴포저 초안(4KB 상한은 저장 시점에 자른다) — 탭 ↔ pane 왕복에도 남는다. */
   chatDraft?: string;
@@ -156,6 +165,8 @@ export interface LeafOpts {
   threadId?: string | null;
   /** 채팅 탭: 그 대화를 돌리는 에이전트(탭 아이콘 = 그 로고). 모르면 기본 에이전트(claude). */
   convAgent?: string;
+  /** 그 대화의 표시 브랜드(2026-12-11) — 로컬 모델 로고 교정. */
+  convBrand?: string;
   sid?: string;
 }
 
@@ -322,7 +333,7 @@ export function stripVolatile(node: TilingNode | null): TilingNode | null {
     const tabs = (node as TerminalLeaf).tabs;
     if (!Array.isArray(tabs)) return node;
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const clean = tabs.map(({ agent, agentName, agentReady, agentState, miss, ...rest }: TerminalTab) => rest);
+    const clean = tabs.map(({ agent, agentName, agentReady, agentState, agentBrand, agentModel, miss, ...rest }: TerminalTab) => rest);
     return { ...(node as TerminalLeaf), tabs: clean };
   }
   return {

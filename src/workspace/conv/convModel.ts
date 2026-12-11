@@ -43,6 +43,10 @@ export interface Thread {
   ownerTid?: number | null;
   mode?: string;
   model?: string | null;
+  /** 표시 브랜드 키(2026-12-11, additive) — 로컬 모델 대화(agent='claude'+model 'local:…')의 로고/라벨을
+   *  모델 회사(qwen/openai/…)로 교정한다. 데몬 publicThread 가 계산해 싣는다(영속 아님 — 구 대화도 자가치유).
+   *  구 데몬 = 필드 없음(모름) → 호출측이 모델 태그로 역산하거나 'local' 로 폴백. */
+  brand?: string | null;
   /** 추론 강도('' = CLI 기본값). PC conv-view 와 같은 필드. */
   effort?: string | null;
   headSeq?: number;

@@ -45,6 +45,10 @@ export interface AgentSnap {
   /** 데몬이 실어 보낸 **상태 전이 시각**(agent-state.js since). 현황판의 "N분 기다리는 중" 근거.
    *  구 데몬은 안 보낸다 → null(모름). 추가 전용 필드(Agent Tasks 설계 §5.1). */
   since?: number | null;
+  /** 로컬 모델 정체성(2026-12-11, 추가 전용) — brand = 모델 회사 키(qwen/openai/…), model = 실행 태그.
+   *  실행 신정은 agent='claude' 그대로이고 **표시 전용**으로 쓴다(로고·라벨 교정). 구 데몬 = 없음(모름). */
+  brand?: string | null;
+  model?: string | null;
 }
 
 /** 이만큼 새 push 가 없으면 스테일 → 폴백으로 되돌린다(계약 §1.5 (c)). */
@@ -100,6 +104,9 @@ export function applyAgentState(ev: any, now: number = Date.now()): boolean {
     sentAt,
     source: typeof ev.source === 'string' ? ev.source : null,
     since: Number.isFinite(ev.since) ? Number(ev.since) : null,
+    // 로컬 모델 표시 정체성(2026-12-11) — 빈 문자열은 모름으로 접는다(추가 전용: 없으면 undefined 가 아니라 null).
+    brand: typeof ev.brand === 'string' && ev.brand.trim() ? ev.brand.trim() : null,
+    model: typeof ev.model === 'string' && ev.model.trim() ? ev.model.trim() : null,
   });
   emit();
   return true;
@@ -195,12 +202,15 @@ export function agentOnFor(
  */
 export function listAgentSnaps(now: number = Date.now()): Array<{
   host: number; cwd: string; win: number; agent: string; state: Exclude<AgentWireState, 'gone'>; at: number; since: number | null;
+  brand?: string; model?: string | null;
 }> {
-  const out: Array<{ host: number; cwd: string; win: number; agent: string; state: Exclude<AgentWireState, 'gone'>; at: number; since: number | null }> = [];
+  const out: Array<{ host: number; cwd: string; win: number; agent: string; state: Exclude<AgentWireState, 'gone'>; at: number; since: number | null; brand?: string; model?: string | null }> = [];
   for (const s of snaps.values()) {
     if (now - s.at > AGENT_STATE_STALE_MS) continue;
     if (s.state === 'gone') continue;
-    out.push({ host: s.host ?? 0, cwd: s.cwd, win: s.win, agent: s.agent, state: s.state, at: s.at, since: s.since ?? null });
+    // 로컬 모델 정체성(2026-12-11) — brand 가 있을 때만 싣는다(PC listAgentSnaps 와 같은 조건 — 현황판 교차 입력).
+    out.push({ host: s.host ?? 0, cwd: s.cwd, win: s.win, agent: s.agent, state: s.state, at: s.at, since: s.since ?? null,
+      ...(s.brand ? { brand: s.brand, model: s.model || null } : {}) });
   }
   return out;
 }

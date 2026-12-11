@@ -10,6 +10,7 @@ import { haptic } from '../../animations/haptics';
 import convService, { toConvError } from '../../services/convService';
 import AgentLogo from '../AgentLogo';
 import { agentDisplayName } from '../chat/composer';
+import { AGENT_NAMES } from '../manage/manageModel';
 import { errorText, newClientId, pickableAgents } from './convModel';
 import type { HandoffSrc } from './convUi';
 import * as i18n from '../../i18n/index.ts';
@@ -46,10 +47,11 @@ export default function HandoffSheet({ src, host, cwd, onClose, onDone }: { src:
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 8 }}>
         {src ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: v2.radius.lg, borderWidth: 1, borderColor: C.border }}>
-            <AgentLogo brand={src.agent} color={C.text2} size={18} />
+            {/* 로컬 모델 대화(2026-12-11) — 로고·이름은 실행 신정(claude)이 아니라 모델 회사(brand). */}
+            <AgentLogo brand={src.brand || src.agent} color={C.text2} size={18} />
             <View style={{ flex: 1 }}>
               <Text numberOfLines={2} style={{ color: C.text, fontSize: v2.font.size.body, fontWeight: '500' }}>{src.title || i18n.t('지금 대화')}</Text>
-              <Text style={{ color: C.textDim, fontSize: v2.font.size.caption, marginTop: 2 }}>{i18n.t('원래 에이전트: {a}', { a: agentDisplayName(src.agent) || src.agent })}</Text>
+              <Text style={{ color: C.textDim, fontSize: v2.font.size.caption, marginTop: 2 }}>{i18n.t('원래 에이전트: {a}', { a: (AGENT_NAMES as Record<string, string>)[src.brand || src.agent] || agentDisplayName(src.brand || src.agent) || src.brand || src.agent })}</Text>
             </View>
           </View>
         ) : null}

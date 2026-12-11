@@ -48,6 +48,11 @@ export interface AgentTabSignal {
   agentReady?: boolean | null;
   /** 데몬이 와이어 state 까지 실어 보내는 경우(옵셔널). 'gone' = 명시적 부정. */
   agentState?: string | null;
+  /** 데몬이 terminal.list 에 실는 **표시 브랜드 키**(2026-12-11, 추가 전용). 로컬 모델 실행은
+   *  agentName='claude' 라 로고가 전부 Claude 로 그려진다 — 이 키가 모델 회사(qwen/openai/…)를 교정한다.
+   *  ⚠ 구 데몬·구 back 에서는 아예 안 온다 → undefined = "모름"(부정이 아니다). */
+  agentBrand?: string | null;
+  agentModel?: string | null;
   mode?: 'tui' | 'chat';
 }
 
@@ -266,6 +271,38 @@ export function resolveAgentBrand(input: {
 }
 
 /**
+ * 로고로 그릴 수 있는 브랜드 키 전수 — PC `agent-signal.js BRAND_KEYS` · AgentLogo.tsx `D` 카탈로그 ·
+ *  PC icons.js `agentMarkHtml` 받침 목록과 **같은 집합**이어야 한다. 'local' 은 ollama(엔진) 마크,
+ *  'qwen'~'deepseek' 은 모델 회사 마크, 'openai' 는 codex path 와 같은 OpenAI 로고(2026-12-11 대조 확정).
+ */
+export const BRAND_KEYS = ['claude', 'codex', 'gemini', 'cursor-agent', 'opencode', 'local', 'qwen', 'openai', 'llama', 'mistral', 'deepseek'];
+
+/**
+ * **표시 브랜드**(로고·라벨) — resolveAgentBrand 의 위 계층. 실행 신정(resolveAgentBrand)은 건드리지 않는다.
+ *  배경(2026-12-11): 로컬 모델은 실행이 claude(`env K=V claude --model local:<tag>`)라 양 클라이언트가
+ *  agentName 만 보면 전부 Claude 로고를 그리게 된다. 데몬이 와이어에 실는 브랜드 키가 있으면 그걸 정본으로,
+ *  없으면(구 데몬) 기존 정체성 사다리로 폴백한다.
+ *
+ * 사다리: ① push.brand → ② tab.agentBrand → ③ resolveAgentBrand(기존 사다리).
+ *  ⚠ 알 수 없는 키는 무시하고 아래로 내려간다(모양은 사실 주장 — 추측 금지).
+ *  ⚠ PC `agent-signal.js resolveDisplayBrand` 미러 — agent-toggle.mjs 가 전 조합 대조한다.
+ */
+export function resolveDisplayBrand(input: {
+  push?: { state?: string; agent?: string | null; brand?: string | null } | null;
+  tab?: AgentTabSignal | null;
+} | null | undefined): string | null {
+  const ok = (v: unknown): string | null => {
+    const s = String(v == null ? '' : v).trim().toLowerCase();
+    return BRAND_KEYS.includes(s) ? s : null;
+  };
+  const push = (input && input.push) || null;
+  const tab = (input && input.tab) || null;
+  if (push) { const b = ok(push.brand); if (b) return b; }
+  if (tab) { const b = ok(tab.agentBrand); if (b) return b; }
+  return resolveAgentBrand(input);
+}
+
+/**
  * 탭 객체(구조 타입) — `tiling.TerminalTab` 중 이 모듈이 읽는 필드만. **import 금지 규율**(위 ★★) 때문에
  *  타입도 로컬로 둔다. TerminalTab 은 이 형태를 구조적으로 만족하므로 호출부는 그대로 넘기면 된다.
  */
@@ -278,6 +315,9 @@ export interface AgentTabLike {
   title?: string;
   agent?: string | boolean | null;
   agentState?: string | null;
+  /** 데몬이 실는 표시 브랜드 키(2026-12-11) — AgentTabSignal 과 같은 필드. */
+  agentBrand?: string | null;
+  agentModel?: string | null;
   mode?: 'tui' | 'chat';
 }
 
@@ -295,7 +335,7 @@ export function isTermTabLike(t?: AgentTabLike | null): boolean {
  */
 export function agentSigOf(t?: AgentTabLike | null): AgentTabSignal | null {
   if (!isTermTabLike(t) || !t) return null;
-  return { cmd: t.cmd, title: t.title, agent: t.agent, agentName: t.agentName, agentReady: t.agentReady, agentState: t.agentState, mode: t.mode };
+  return { cmd: t.cmd, title: t.title, agent: t.agent, agentName: t.agentName, agentReady: t.agentReady, agentState: t.agentState, agentBrand: t.agentBrand, agentModel: t.agentModel, mode: t.mode };
 }
 
 /** 이 탭의 표시 모드 — 미지정/비터미널 탭 = 'tui'. mode==='chat' 은 에이전트가 사라져도 유지한다(§6-4 (a)). */
@@ -306,5 +346,5 @@ export function tabModeOf(t?: AgentTabLike | null): 'tui' | 'chat' {
 export default {
   SHELL_CMDS, isShellCmd, agentTitleStatus, normalizeDaemonAgentFlag,
   AGENT_CMD_RE, hasAgentCmd, resolveAgentPresence, resolveToggleVisible, resolveChatReady,
-  agentSigOf, tabModeOf, isTermTabLike, AGENT_BRANDS, resolveAgentBrand,
+  agentSigOf, tabModeOf, isTermTabLike, AGENT_BRANDS, resolveAgentBrand, BRAND_KEYS, resolveDisplayBrand,
 };

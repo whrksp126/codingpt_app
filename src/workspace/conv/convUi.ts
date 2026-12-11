@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { collapseKeyAssist } from '../../components/keyboard/KeyAssist';
 
 export type VaultTarget = { wsId: string; name: string; cwd: string; host: number };
-export type HandoffSrc = { id: string; agent: string; title: string; cwd: string | null };
+export type HandoffSrc = { id: string; agent: string; /** 표시 브랜드(2026-12-11) — 로컬 모델이면 모델 회사 키(로고·라벨). */ brand?: string | null; title: string; cwd: string | null };
 let state: { vault: VaultTarget | null } = { vault: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<typeof state>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };

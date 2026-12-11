@@ -22,8 +22,9 @@ import { useOrchSnapshot, refreshOrchHost } from '../orch/useOrch';
 import { sessionTree, attentionCount, noteFor, shortAgo, type AgentGlyphKind, type SessionRow } from '../orch/orchModel';
 import { openOrchSheet } from '../orch/orchUi';
 import AgentGlyph from '../orch/AgentGlyph';
-import AgentLogo from '../AgentLogo';
+import AgentLogo, { AGENT_LOGO_BRANDS } from '../AgentLogo';
 import { agentDisplayName } from '../chat/composer';
+import { AGENT_NAMES } from '../manage/manageModel';
 import { useTasksModel, getBucket, refreshAllTasks } from '../tasks/useTasks';
 import { buildSidebarTasks, type SidebarTask } from '../tasks/sidebarTasks';
 import { openGit, gitTargetOf } from '../git/gitUi';
@@ -40,7 +41,8 @@ const t = i18n.t;
 const TASKS_TX = tx(TASKS_TEXT);
 const SW = 1.8;
 const isVmPath = (p?: string | null) => /(?:^|\/)\.codingpt\/vm\/(macos|linux)\/ws\//.test(String(p || '') + '/');
-const LOGOS = new Set(['claude', 'codex', 'gemini', 'cursor-agent', 'opencode']);
+// 로고 카탈로그 정본 = AgentLogo.tsx — 사본을 두면 새 브랜드(로컬 모델 회사 키 등)가 조용히 빠진다.
+const LOGOS = AGENT_LOGO_BRANDS;
 const PRESS: AgentGlyphKind[] = ['blocked', 'waiting', 'failed', 'working', 'done'];
 const SORT_LABEL: Record<WsSort, string> = { manual: '직접 정렬', activity: '에이전트 활동', recent: '최근에 본 순', name: '이름' };
 
@@ -287,9 +289,9 @@ function WsRow({ x, compact, now, open, note, color, unreadN, renaming, onRename
           {x.tree.map((r) => (
             <PressableRow key={r.key} onPress={() => onSession(r)} minHeight={40} radius={0} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 46, paddingRight: 14 }}>
               <AgentGlyph glyph={r.glyph as AgentGlyphKind} size={12} />
-              {r.agent && LOGOS.has(r.agent) ? <AgentLogo brand={r.agent} size={14} color={C.text2} /> : <SquareTerminal size={14} color={C.text3} strokeWidth={SW} />}
+              {LOGOS.has(r.brand || r.agent || '') ? <AgentLogo brand={r.brand || r.agent || ''} size={14} color={C.text2} /> : <SquareTerminal size={14} color={C.text3} strokeWidth={SW} />}
               <Text numberOfLines={1} style={{ flex: 1, color: C.text2, fontSize: v2.font.size.small }}>
-                {r.lead || agentDisplayName(r.agent || '')}{r.trail && !compact ? <Text style={{ color: C.textDim }}>{` - ${r.trail}`}</Text> : null}
+                {r.lead || (AGENT_NAMES as Record<string, string>)[r.brand || r.agent || ''] || agentDisplayName(r.brand || r.agent || '')}{r.trail && !compact ? <Text style={{ color: C.textDim }}>{` - ${r.trail}`}</Text> : null}
               </Text>
               {r.children.length ? <Text style={{ color: C.text3, fontSize: v2.font.size.caption }}>{`+${r.children.length}`}</Text> : null}
               <Text style={{ color: C.textDim, fontSize: v2.font.size.caption }}>{shortAgo(r.at, now)}</Text>

@@ -12,7 +12,8 @@ import { tx } from '../../text';
 import { ORCH_TEXT, orchErrKey, type OrchText } from '../../text/orch';
 import { Sheet, Button } from '../../components/ui';
 import KeyTextInput from '../../components/keyboard/KeyTextInput';
-import AgentLogo from '../AgentLogo';
+import AgentLogo, { AGENT_LOGO_BRANDS } from '../AgentLogo';
+import { brandOf } from '../manage/localLlmModel';
 import { StateDot, type Tone } from '../tasks/TaskCard';
 import { openTaskTerminal } from '../tasks/tasksUi';
 import { getBucket } from '../tasks/useTasks';
@@ -24,7 +25,8 @@ import { visibleWorkers, workerDot, workerTextKey, runRollup, runTitle, type Orc
 
 const TX = tx(ORCH_TEXT);
 const TONE: Record<OrchDot, Tone> = { warn: 'warn', error: 'error', spin: 'working', none: 'none', off: 'none' };
-const LOGO_BRANDS = new Set(['claude', 'codex', 'gemini', 'cursor-agent', 'opencode']);
+// 카탈로그 정본 = AgentLogo.tsx(AGENT_LOGO_BRANDS) — 사본을 두면 새 브랜드(로컬 모델 회사 키 등)가 조용히 빠진다.
+const LOGO_BRANDS = AGENT_LOGO_BRANDS;
 const SETTLED = new Set(['succeeded', 'failed', 'stopped', 'abandoned']);
 const TASK_KEY: Record<string, keyof OrchText> = { pending: 'tPending', ready: 'tReady', dispatched: 'tDispatched', completed: 'tCompleted', failed: 'tFailed', blocked: 'tBlocked' };
 
@@ -119,7 +121,8 @@ export default function OrchSheet() {
           return (
             <View key={w.dispatchId} style={[card, q ? { borderColor: C.warn } : null]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {w.agent && LOGO_BRANDS.has(w.agent) ? <AgentLogo brand={w.agent} size={16} /> : <TerminalWindow size={16} color={C.text3} />}
+                {/* 로컬 모델 워커의 로고(2026-12-11) — brandOf(agent, model) 로 모델 회사 마크를 고른다. */}
+                {LOGO_BRANDS.has(brandOf(w.agent, (w as { model?: string | null }).model) || w.agent || '') ? <AgentLogo brand={brandOf(w.agent, (w as { model?: string | null }).model) || w.agent || ''} size={16} /> : <TerminalWindow size={16} color={C.text3} />}
                 <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: C.text, fontSize: v2.font.size.small, fontWeight: '500', fontFamily: v2.font.sans }}>{w.title || TX.worker}</Text>
                 <StateDot tone={TONE[workerDot(w.uiState)]} />
               </View>

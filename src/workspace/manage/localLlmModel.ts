@@ -38,3 +38,50 @@ export function modelLabel(tag: string, catalog: any[]): string {
 export function localModelsOf(agent: any): any[] {
   return ((agent && agent.models) || []).filter((m: any) => typeof m.id === 'string' && m.id.startsWith('local:'));
 }
+
+/**
+ * "로컬 모델" 에이전트(데몬 agents.list / conv.caps 의 id 'local', 실체는 claude) — 2026-12-11.
+ *  ⚠ PC `local-llm-model.js` 미러 — test/local-llm-crossimpl.mjs 가 같은 입력으로 대조한다.
+ */
+export const LOCAL_AGENT = 'local';
+export function localAgentOf(agents: any[]): any {
+  return (agents || []).find((a: any) => a && a.id === LOCAL_AGENT) || null;
+}
+export function isLocalModelId(m: any): boolean { return typeof m === 'string' && /^'?local:/.test(m); }
+
+/**
+ * 모델 패밀리에 대한 로고 표 — 데몬 runner-core/local-llm.js BRAND_PREFIXES 1:1 미러(크로스임플 테스트가 강제).
+ *  ⚠ 'openai' = gpt-oss 의 마크(OpenAI 로고 = AgentLogo.tsx codex path 와 동일 자산).
+ *  ⚠ llama·mistral 은 simple-icons 에 자산이 없어 **로고 그릴 때만** local(엔진) 마크로 폴백한다 —
+ *    키 자체는 여기 남는다(와이어 규약: 브랜드 키는 모델 회사다).
+ */
+const MODEL_BRANDS: Array<[string, string]> = [
+  ['qwen', 'qwen'],
+  ['gpt-oss', 'openai'],
+  ['llama', 'llama'],
+  ['mistral', 'mistral'],
+  ['deepseek', 'deepseek'],
+];
+/** 태그(또는 family) → 브랜드 키. 모르면 '' (호출측이 'local' 로 폴백). */
+export function brandKeyOfTag(tag: any): string {
+  const fam = String(tag || '').split(':')[0].trim().toLowerCase();
+  if (!fam) return '';
+  for (const [prefix, brand] of MODEL_BRANDS) if (fam.startsWith(prefix)) return brand;
+  return '';
+}
+/**
+ * 실행 기록(agent=claude, model=local:…)을 화면에 그릴 브랜드 키(로고 해석 전용 — 실행 신정은 아님).
+ *  와이어가 brand 를 주면(데몬 계산값) 그걸 쓰고, 없으면 모델 태그에서 역산한다. 로컬인데 모르는 모델이면 'local'.
+ */
+export function brandOf(agent: any, model: any, brand?: any): string {
+  if (brand) return brand;
+  return isLocalModelId(model) ? (brandKeyOfTag(localModelShort(model)) || LOCAL_AGENT) : agent;
+}
+/** 'local:qwen4:latest' → 'qwen4' (목록 이름을 모를 때). */
+export function localModelShort(m: any): string {
+  return String(m || '').replace(/^'?local:/, '').replace(/'$/, '').replace(/:latest$/, '');
+}
+/** 터미널 실행 인자 — 데몬이 'local' 을 claude + 접속 env 로 바꾼다. */
+export function localLaunch(modelId: string): { launchAgent: string; launchArgs: string[] } {
+  return { launchAgent: LOCAL_AGENT, launchArgs: ['--model', `'${modelId}'`] };
+}

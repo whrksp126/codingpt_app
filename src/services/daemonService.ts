@@ -306,6 +306,10 @@ export interface DaemonTerminalWindow {
   agentName?: string | null;
   agentReady?: boolean | null;
   agentState?: string | null;
+  /** 로컬 모델 표시 정체성(2026-12-11, additive) — brand = 모델 회사 키, model = 실행 태그.
+   *  로컬 실행은 agentName='claude' 이라 로고를 모델 회사로 교정하는 근거다. 구 데몬 = 필드 없음(모름). */
+  agentBrand?: string | null;
+  agentModel?: string | null;
 }
 
 /** 공유 표면(프리뷰·IDE·모바일 화면) 한 줄 — 데몬 surfaces.json 의 항목. 어느 기기에서 열면 전부에(2026-09-20). */

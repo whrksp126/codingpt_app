@@ -100,7 +100,7 @@ export function runTitle(run: { objective?: string } | null | undefined): string
 //  워크스페이스 아래에 "그 폴더에서 돌아가는 에이전트" 를 한 줄씩 그린다. 일을 시킨 에이전트가 부모 행, 맡은 워커가 자식 행.
 //  다른 브랜치(전용 작업 폴더)의 워커는 제 브랜치 줄 아래에 둔다(worktreeGroups).
 export type AgentGlyphKind = 'working' | 'waiting' | 'blocked' | 'failed' | 'interrupted' | 'done' | 'unverifiable' | 'idle';
-type Session = { cwd?: string | null; tid?: number | null; threadId?: string | null; chat?: boolean; agent?: string | null; state?: string; detail?: string | null; title?: string | null; model?: string | null; since?: number | null };
+type Session = { cwd?: string | null; tid?: number | null; threadId?: string | null; chat?: boolean; agent?: string | null; state?: string; detail?: string | null; title?: string | null; model?: string | null; brand?: string | null; since?: number | null };
 type FullWorker = Worker & { agent?: string | null; model?: string | null; phase?: string | null; updatedAt?: number; placement?: string; branch?: string | null;
   taskRef?: { taskId: string; runId?: string } | null; question?: { text: string } | null; result?: { summary?: string } | null };
 export type WorkerRow = {
@@ -109,6 +109,8 @@ export type WorkerRow = {
 };
 export type SessionRow = {
   kind: 'session'; key: string; tid: number | null; threadId?: string; chat?: boolean; agent: string | null; glyph: AgentGlyphKind; lead: string; trail: string; model?: string;
+  /** 표시 브랜드(2026-12-11, additive) — 로컬 모델 세션의 로고/라벨을 모델 회사로 교정(데몬 sessionsBrief brand). */
+  brand?: string | null;
   at: number | null; runIds: string[]; rollup: { total: number; live: number; attention: number; ok: number; failed: number; gates: number } | null; children: WorkerRow[]; gone?: boolean;
 };
 
@@ -174,13 +176,16 @@ export function sessionTree(snapshot: ({ runs?: Run[]; sessions?: Session[] } | 
   const chats = mine.filter((x) => x.chat && x.threadId).sort((a, b) => (String(a.threadId) < String(b.threadId) ? -1 : 1));
   for (const x of terms) {
     const row: SessionRow = { kind: 'session', key: 's:' + x.tid, tid: x.tid as number, agent: x.agent || null, glyph: sessionGlyph(x.state, !!x.detail),
-      lead: '', trail: x.detail || '', at: x.since || null, runIds: [], rollup: null, children: [] };
+      lead: '', trail: x.detail || '', at: x.since || null, runIds: [], rollup: null, children: [],
+      // 로컬 모델 정체성(표시 전용) — 행 로고/라벨이 실행 신정(claude)이 아니라 모델 회사를 그리게 한다.
+      ...(x.model ? { model: x.model, brand: x.brand || null } : {}) };
     rows.push(row);
     byTid.set(x.tid as number, row);
   }
   for (const x of chats) {
     rows.push({ kind: 'session', key: 'c:' + x.threadId, tid: null, threadId: x.threadId as string, chat: true, agent: x.agent || null, glyph: sessionGlyph(x.state, !!x.detail),
-      lead: x.title || '', trail: x.detail || '', model: x.model || '', at: x.since || null, runIds: [], rollup: null, children: [] });
+      lead: x.title || '', trail: x.detail || '', model: x.model || '', at: x.since || null, runIds: [], rollup: null, children: [],
+      ...(x.brand ? { brand: x.brand } : {}) });
   }
   for (const run of runs) {
     const co = run.coordinator || {};
