@@ -102,8 +102,8 @@ android {
         applicationId "com.ghmate.codingpt.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 128
-        versionName "0.4.58"
+        versionCode 129
+        versionName "0.4.59"
     }
     signingConfigs {
         debug {
