@@ -129,8 +129,15 @@ export default function ConvBody(props: ConvBodyProps) {
   }, []);
 
   const conv = useConv({ host, cwd, threadId, active, account, hostOnline, onThread });
-  // 로컬 모델 대화는 실체가 claude(+ model local:…) — 모델 목록·로고·이름은 '로컬 모델'(caps 의 id 'local')로 다룬다.
-  const tAgent = conv.thread ? (conv.thread.agent === 'claude' && /^local:/.test(String(conv.thread.model || '')) ? 'local' : conv.thread.agent) : undefined;
+  // 로컬 모델 대화는 실체가 고른 엔진(claude|opencode, + model local:…) — 모델 목록·로고·이름은 '로컬 모델'(caps 의 id 'local')로 다룬다.
+  //  엔진 호스트는 데몬이 알려 준다(caps local.runAs, 2026-12-12 engine 게이트) — 구 데몬=필드 없음='claude'.
+  //  ⚠ convCaps 훅(아래 446행)보다 앞이라 peekConvCaps 로 직접 읽는다(렌더마다 다시 계산 — caps 로드 뒤 따라온다).
+  const localRunAs = (() => {
+    const caps = convService.peekConvCaps(host);
+    const local = caps && Array.isArray(caps.agents) ? caps.agents.find((a) => a && a.id === 'local') : null;
+    return (local && typeof local.runAs === 'string' && local.runAs) || 'claude';
+  })();
+  const tAgent = conv.thread ? (conv.thread.agent === localRunAs && /^local:/.test(String(conv.thread.model || '')) ? 'local' : conv.thread.agent) : undefined;
   // 표시 브랜드(2026-12-11) — 로컬 모델 대화의 **로고**는 엔진(ollama)이 아니라 모델 회사다(thread.brand:
   //  데몬 계산값 — 구 데몬이면 모델 태그에서 역산, 모르면 'local' 폴백). caps 조회(tAgent)는 실행 신정 그대로.
   const tBrand = conv.thread ? (brandOf(conv.thread.agent, conv.thread.model, conv.thread.brand) || tAgent || 'claude') : undefined;

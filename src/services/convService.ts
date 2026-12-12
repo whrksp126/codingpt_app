@@ -92,7 +92,8 @@ export interface ConvCaps {
   enabled: boolean;
   /** models = 그 에이전트가 고를 수 있는 모델(데몬이 알려 줄 때만 — 문자열 또는 {id,label}). */
   agents: { id: string; label: string; available: boolean; version?: string | null; models?: Array<string | { id?: string; label?: string }> | null;
-    /** 그 에이전트가 받는 모드·갈래 가능 여부(0.1.433+ 데몬). */ modes?: string[]; canFork?: boolean }[];
+    /** 그 에이전트가 받는 모드·갈래 가능 여부(0.1.433+ 데몬). */ modes?: string[]; canFork?: boolean;
+    /** 'local' 만 — 실체가 돌 엔진 호스트('claude'|'opencode', 0.1.451+ 데몬 engine 게이트). 구 데몬=없음='claude'. */ runAs?: string }[];
   /** 이 데몬이 아는 덧기능('fork'|'vault'|'handoff'). 구 데몬은 없다 → 입구를 감춘다. */
   features?: string[];
   modes: string[];
